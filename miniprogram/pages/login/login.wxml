@@ -1,0 +1,56 @@
+<view class="page">
+
+  <block wx:if="{{view === 'list'}}">
+    <view class="head">
+      <view class="match">{{match.name || '赛事'}}</view>
+      <view class="sub">{{match.typeText || '请扫描赛事二维码'}}</view>
+    </view>
+
+    <view wx:if="{{loading}}" class="tip">加载中…</view>
+
+    <view wx:elif="{{!matchId}}" class="tip">
+      请扫描赛事方提供的二维码进入
+    </view>
+
+    <view wx:elif="{{error}}" class="tip">
+      {{error}}
+      <view class="retry" bindtap="retry">重试</view>
+    </view>
+
+    <view wx:elif="{{!loginOpen}}" class="tip">登录窗口尚未开放</view>
+
+    <view wx:elif="{{full}}" class="tip">本场席位已全部登录</view>
+
+    <block wx:else>
+      <view class="hint">点自己的名字，验证身份证后四位</view>
+      <view class="grid">
+        <view wx:for="{{judges}}" wx:key="id"
+              class="item {{item.taken ? 'taken' : ''}} {{item.locked ? 'locked' : ''}}"
+              data-id="{{item.id}}" bindtap="pickName">
+          <view class="nm">{{item.name}}</view>
+          <view class="st">{{item.seat}}</view>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <block wx:if="{{view === 'verify'}}">
+    <view class="head">
+      <view class="match">{{pick.name}}</view>
+      <view class="sub">请输入身份证后四位中的第 {{pick.pos}} 位</view>
+    </view>
+
+    <view class="stage">
+      <text class="digit">{{input || '—'}}</text>
+    </view>
+
+    <view class="err" wx:if="{{error}}">{{error}}</view>
+
+    <view class="keys">
+      <view wx:for="{{keys}}" wx:key="*this" class="key" data-k="{{item}}" bindtap="press">{{item}}</view>
+    </view>
+
+    <view class="cancel" bindtap="back">换一个人</view>
+  </block>
+
+</view>

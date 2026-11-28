@@ -162,7 +162,9 @@
 
       html += '<div class="card"><h2>赛事</h2><div class="row" style="justify-content:space-between">';
       html += '<div><b style="font-size:16px">' + esc(m.name) + '</b> ';
-      html += '<span class="tag">' + (m.type === 'individual' ? '个人项目' : '集体项目') + '</span></div>';
+      html += '<span class="tag">' + (m.type === 'individual' ? '个人项目' : '集体项目') + '</span>';
+      html += '<div class="mono" style="margin-top:6px;color:#6b6b66">ID ' + esc(m.id) +
+        ' <button class="ghost sm" id="btnCopyId" style="margin-left:6px">复制</button></div></div>';
       html += '<div class="row"><button class="ghost sm" id="btnWindow">' +
         (m.config.loginOpen ? '关闭登录窗口' : '开启登录窗口') + '</button></div></div>';
       html += '<p class="hint">登录窗口：' + (m.config.loginOpen ? '<span class="tag ok">开放中</span>' : '<span class="tag bad">已关闭</span>') +
@@ -205,6 +207,13 @@
         '<button id="btnAddRoutine">添加到队列</button></div></div>';
 
       $('detail').innerHTML = html;
+
+      var copyBtn = $('btnCopyId');
+      if (copyBtn) copyBtn.onclick = function () {
+        try { if (navigator.clipboard) navigator.clipboard.writeText(m.id); } catch (e) {}
+        copyBtn.textContent = '已复制';
+        setTimeout(function () { copyBtn.textContent = '复制'; }, 1500);
+      };
 
       $('btnWindow').onclick = function () {
         api('/api/admin/matches/' + currentId + '/window', {

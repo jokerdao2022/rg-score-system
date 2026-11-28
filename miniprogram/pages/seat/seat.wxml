@@ -1,0 +1,26 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="tip">正在恢复…</view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="label">赛事</view>
+      <view class="title">{{match.name}}</view>
+      <view class="sub">{{match.type === 'group' ? '集体项目' : '个人项目'}}</view>
+    </view>
+
+    <view class="card me">
+      <view class="label">当前席位</view>
+      <view class="seat">{{judge.seat}}</view>
+      <view class="name">{{judge.name}}</view>
+    </view>
+
+    <view class="card">
+      <view class="label">当前选手</view>
+      <view class="empty">暂无进行中的选手</view>
+      <view class="hint">打分页在下一步实现</view>
+    </view>
+
+    <button class="btn ghost" bindtap="refresh">重新同步</button>
+    <button class="btn ghost danger" bindtap="logout">退出登录</button>
+  </block>
+</view>

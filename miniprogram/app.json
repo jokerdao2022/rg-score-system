@@ -1,5 +1,7 @@
 {
   "pages": [
+    "pages/login/login",
+    "pages/seat/seat",
     "pages/index/index"
   ],
   "window": {
