@@ -13,6 +13,7 @@ Page({
     mode: 'cells',
     submitted: false,
     submitting: false,
+    showOther: false,
     error: ''
   },
 
@@ -50,6 +51,7 @@ Page({
         total: total,
         cells: cells,
         other: other,
+        showOther: /^DA/.test(res.judge.seat),
         submitted: !!res.mySubmission,
         error: ''
       });

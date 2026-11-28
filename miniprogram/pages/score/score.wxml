@@ -4,6 +4,14 @@ module.exports = function (v) {
 };
 </wxs>
 
+<wxs module="sum">
+module.exports = function (cells) {
+  var s = 0;
+  for (var i = 0; i < cells.length; i++) s += cells[i];
+  return (s / 10).toFixed(1);
+};
+</wxs>
+
 <view class="page">
 
   <view wx:if="{{loading}}" class="tip">加载中…</view>
@@ -34,9 +42,14 @@ module.exports = function (v) {
       </view>
     </view>
 
-    <view class="other {{mode === 'other' ? 'on' : ''}}" bindtap="pickOther">
+    <view class="sum">
+      <text class="sum-k">本组合计</text>
+      <text class="sum-v">{{sum(cells)}}</text>
+    </view>
+
+    <view wx:if="{{showOther}}" class="other {{mode === 'other' ? 'on' : ''}}" bindtap="pickOther">
       <text class="ok">DA 其他扣分</text>
-      <text class="ov">-{{f(other)}}</text>
+      <text class="ov">{{other > 0 ? '-' + f(other) : '未扣'}}</text>
     </view>
 
     <view class="inputbar">

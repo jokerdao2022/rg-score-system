@@ -99,6 +99,29 @@
   box-shadow: 0 0 0 2rpx rgba(31, 95, 168, .18);
 }
 
+.sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  background: #eef4fb;
+  border: 1rpx solid #cfdcec;
+  border-radius: 14rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.sum-k {
+  font-size: 26rpx;
+  color: #4a6590;
+}
+
+.sum-v {
+  font-size: 46rpx;
+  font-weight: 600;
+  color: #1f5fa8;
+  font-variant-numeric: tabular-nums;
+}
+
 .other {
   display: flex;
   justify-content: space-between;
