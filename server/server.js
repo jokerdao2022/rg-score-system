@@ -555,15 +555,19 @@ function aeAvgCenti(values) {
   return Math.round(sum / mid.length);
 }
 
-app.get('/api/m/overview', needStore, wrap(async (req, res) => {
-  const ctx = await requireJudge(req);
-  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
-
-  const m = await store.getMatch(ctx.judge.match_id);
-  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
-
+async function buildOverview(m) {
   const curId = (m.config || {}).currentRoutineId;
-  if (!curId) return res.json({ ok: true, current: null, locked: m.status === 'locked', groups: {}, final: null });
+  if (!curId) {
+    return {
+      current: null,
+      locked: m.status === 'locked',
+      groups: {},
+      aReady: 0,
+      eReady: 0,
+      penalty: { timeout: 0, outOfBounds: 0 },
+      final: null
+    };
+  }
 
   const list = await store.listRoutines(m.id);
   const cur = list.find(function (r) { return r.id === curId; }) || null;
@@ -617,8 +621,7 @@ app.get('/api/m/overview', needStore, wrap(async (req, res) => {
     };
   }
 
-  res.json({
-    ok: true,
+  return {
     current: cur,
     locked: m.status === 'locked',
     groups: groups,
@@ -626,7 +629,29 @@ app.get('/api/m/overview', needStore, wrap(async (req, res) => {
     eReady: eMembers.length,
     penalty: pen ? pen.payload : { timeout: 0, outOfBounds: 0 },
     final: final
-  });
+  };
+}
+
+app.get('/api/m/overview', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  const ov = await buildOverview(m);
+  res.json(Object.assign({ ok: true }, ov));
+}));
+
+app.get('/api/record/:id', needStore, wrap(async (req, res) => {
+  const m = await store.getMatch(req.params.id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  const ov = await buildOverview(m);
+  res.json(Object.assign({
+    ok: true,
+    match: { id: m.id, name: m.name, type: m.type, status: m.status }
+  }, ov));
 }));
 
 app.post('/api/m/penalty', needStore, wrap(async (req, res) => {
