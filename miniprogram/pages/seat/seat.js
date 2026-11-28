@@ -5,6 +5,8 @@ Page({
     loading: true,
     judge: {},
     match: {},
+    current: null,
+    submitted: false,
     error: ''
   },
 
@@ -26,11 +28,13 @@ Page({
       return;
     }
     this.setData({ loading: true });
-    api.get('/api/session/me', token).then(function (res) {
+    api.get('/api/m/current', token).then(function (res) {
       that.setData({
         loading: false,
         judge: res.judge,
         match: res.match,
+        current: res.current,
+        submitted: !!res.mySubmission,
         error: ''
       });
       wx.setStorageSync('rg_match_id', res.match.id);
@@ -38,6 +42,10 @@ Page({
       wx.removeStorageSync('rg_token');
       that.toLogin(e.message);
     });
+  },
+
+  goScore() {
+    wx.navigateTo({ url: '/pages/score/score' });
   },
 
   toLogin(msg) {

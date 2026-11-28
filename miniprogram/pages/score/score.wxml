@@ -1,0 +1,67 @@
+<wxs module="f">
+module.exports = function (v) {
+  return (v / 10).toFixed(1);
+};
+</wxs>
+
+<view class="page">
+
+  <view wx:if="{{loading}}" class="tip">加载中…</view>
+
+  <block wx:elif="{{error}}">
+    <view class="tip">{{error}}</view>
+    <view class="retry" bindtap="load">重试</view>
+  </block>
+
+  <block wx:else>
+    <view class="top">
+      <view class="meta">
+        <text class="seq">第 {{current.seq}} 位</text>
+        <text class="who">{{current.athlete || current.team || '未命名'}}</text>
+        <text class="app" wx:if="{{current.apparatus}}">{{current.apparatus}}</text>
+      </view>
+      <view class="seat">{{judge.seat}}</view>
+    </view>
+
+    <view class="status" wx:if="{{submitted}}">已提交，可在对方提交后互看</view>
+
+    <view class="grid">
+      <view wx:for="{{cells}}" wx:key="index"
+            class="cell {{index === active && mode === 'cells' ? 'on' : ''}}"
+            data-i="{{index}}" bindtap="pickCell">
+        <text class="idx">{{index + 1}}</text>
+        <text class="val">{{f(item)}}</text>
+      </view>
+    </view>
+
+    <view class="other {{mode === 'other' ? 'on' : ''}}" bindtap="pickOther">
+      <text class="ok">DA 其他扣分</text>
+      <text class="ov">-{{f(other)}}</text>
+    </view>
+
+    <view class="inputbar">
+      <text class="ib-label">{{mode === 'other' ? '其他扣分' : '第 ' + (active + 1) + ' 格'}}</text>
+      <text class="ib-val">{{buffer || '—'}}</text>
+    </view>
+
+    <view class="keys">
+      <view class="key" data-d="1" bindtap="press">1</view>
+      <view class="key" data-d="2" bindtap="press">2</view>
+      <view class="key" data-d="3" bindtap="press">3</view>
+      <view class="key" data-d="4" bindtap="press">4</view>
+      <view class="key" data-d="5" bindtap="press">5</view>
+      <view class="key" data-d="6" bindtap="press">6</view>
+      <view class="key" data-d="7" bindtap="press">7</view>
+      <view class="key" data-d="8" bindtap="press">8</view>
+      <view class="key" data-d="9" bindtap="press">9</view>
+      <view class="key fn" bindtap="prevCell">上一格</view>
+      <view class="key" data-d="0" bindtap="press">0</view>
+      <view class="key fn" bindtap="del">退格</view>
+    </view>
+
+    <button class="btn primary" bindtap="submit" loading="{{submitting}}">
+      {{submitted ? '重新提交' : '提交本组分数'}}
+    </button>
+  </block>
+
+</view>

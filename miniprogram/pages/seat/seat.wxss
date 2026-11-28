@@ -57,6 +57,24 @@
   padding: 16rpx 0 8rpx;
 }
 
+.cur {
+  font-size: 34rpx;
+  font-weight: 600;
+  padding: 8rpx 0 4rpx;
+}
+
+.tagline {
+  font-size: 24rpx;
+  color: #0a7c42;
+  margin-top: 10rpx;
+}
+
+.btn.primary {
+  background: #1f5fa8;
+  color: #fff;
+  border: none;
+}
+
 .hint {
   font-size: 24rpx;
   color: #a0a09a;

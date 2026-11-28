@@ -16,8 +16,16 @@
 
     <view class="card">
       <view class="label">当前选手</view>
-      <view class="empty">暂无进行中的选手</view>
-      <view class="hint">打分页在下一步实现</view>
+      <block wx:if="{{current}}">
+        <view class="cur">第 {{current.seq}} 位 · {{current.athlete || current.team || '未命名'}}</view>
+        <view class="sub" wx:if="{{current.apparatus}}">{{current.apparatus}}</view>
+        <view class="tagline" wx:if="{{submitted}}">已提交本组分数</view>
+        <button class="btn primary" bindtap="goScore">{{submitted ? '查看或修改' : '开始录入'}}</button>
+      </block>
+      <block wx:else>
+        <view class="empty">暂无进行中的选手</view>
+        <view class="hint">等管理员点「下一位」</view>
+      </block>
     </view>
 
     <button class="btn ghost" bindtap="refresh">重新同步</button>
