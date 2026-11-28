@@ -1,0 +1,180 @@
+.page {
+  padding: 24rpx 24rpx 64rpx;
+  box-sizing: border-box;
+}
+
+.tip {
+  padding: 160rpx 0;
+  text-align: center;
+  font-size: 30rpx;
+  color: #6b6b66;
+}
+
+.retry {
+  text-align: center;
+  color: #1f5fa8;
+  font-size: 28rpx;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.seq {
+  display: inline-block;
+  font-size: 24rpx;
+  color: #fff;
+  background: #1f5fa8;
+  border-radius: 8rpx;
+  padding: 2rpx 12rpx;
+  margin-right: 12rpx;
+}
+
+.who {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.tag {
+  font-size: 22rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 20rpx;
+}
+
+.tag.ok {
+  background: #e3f3e9;
+  color: #0a7c42;
+}
+
+.tag.bad {
+  background: #fbe9e7;
+  color: #c0392b;
+}
+
+.card {
+  background: #fff;
+  border: 1rpx solid #e3e2dd;
+  border-radius: 16rpx;
+  padding: 20rpx;
+  margin-bottom: 14rpx;
+}
+
+.ch {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10rpx;
+}
+
+.ct {
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+
+.cv {
+  font-size: 24rpx;
+  color: #8a8a84;
+}
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.mtag {
+  font-size: 23rpx;
+  color: #8a8a84;
+  background: #f4f4f1;
+  border-radius: 8rpx;
+  padding: 6rpx 12rpx;
+}
+
+.mtag.on {
+  background: #e3f3e9;
+  color: #0a7c42;
+}
+
+.ag {
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  color: #6b6b66;
+}
+
+.agv {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f5fa8;
+  margin-left: 8rpx;
+}
+
+.ag.wait {
+  color: #b4b2a9;
+}
+
+.final {
+  background: #1f5fa8;
+  border-radius: 18rpx;
+  padding: 26rpx 22rpx;
+  margin: 20rpx 0;
+  color: #fff;
+}
+
+.final.wait {
+  background: #eeedea;
+  color: #6b6b66;
+}
+
+.f-label {
+  font-size: 24rpx;
+  opacity: .85;
+}
+
+.f-val {
+  font-size: 76rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.f-break {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  font-size: 23rpx;
+  opacity: .9;
+  margin-top: 8rpx;
+}
+
+.f-hint {
+  font-size: 24rpx;
+  margin-top: 6rpx;
+}
+
+.btn {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  border-radius: 18rpx;
+  padding: 0;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn.primary {
+  background: #1f5fa8;
+  color: #fff;
+}
+
+.btn[disabled] {
+  background: #c9d4e3;
+  color: #fff;
+}

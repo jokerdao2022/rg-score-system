@@ -48,6 +48,7 @@ Page({
     var seat = (this.data.judge && this.data.judge.seat) || '';
     var url = '/pages/score/score';
     if (/^[AE]\d$/.test(seat)) url = '/pages/ae/ae';
+    else if (seat === 'CHIEF') url = '/pages/chief/chief';
     wx.navigateTo({ url: url });
   },
 

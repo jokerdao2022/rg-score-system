@@ -428,7 +428,8 @@ app.get('/api/m/current', needStore, wrap(async (req, res) => {
   const curId = (m.config || {}).currentRoutineId || null;
   const cur = curId ? list.find((r) => r.id === curId) || null : null;
   const mine = cur ? await store.latestSubmission(m.id, cur.id, ctx.judge.seat) : null;
-  const agreed = cur ? await store.latestEvent(m.id, cur.id, 'agreed') : null;
+  const myGroup = seatGroup(ctx.judge.seat);
+  const agreed = cur ? await store.latestEvent(m.id, cur.id, 'agreed:' + myGroup) : null;
 
   res.json({
     ok: true,
@@ -490,7 +491,7 @@ app.get('/api/m/state', needStore, wrap(async (req, res) => {
   }
 
   const allSubmitted = peers.length > 0 && peers.every((p) => subs[p.seat]);
-  const agreed = await store.latestEvent(m.id, curId, 'agreed');
+  const agreed = await store.latestEvent(m.id, curId, 'agreed:' + group);
 
   res.json({
     ok: true,
@@ -525,12 +526,118 @@ app.post('/api/m/agree', needStore, wrap(async (req, res) => {
   }
 
   await store.appendEvent({
-    matchId: m.id, routineId: curId, type: 'agreed',
+    matchId: m.id, routineId: curId, type: 'agreed:' + seatGroup(ctx.judge.seat),
     actor: 'judge', seat: ctx.judge.seat,
     payload: { cells: body.cells, other: Number(body.other) || 0, by: ctx.judge.seat }
   });
 
   res.json({ ok: true, at: Date.now() });
+}));
+
+function toCenti(v10) {
+  return Math.round((Number(v10) || 0) * 10);
+}
+
+function sumCellsCenti(cells) {
+  var s = 0;
+  var arr = cells || [];
+  for (var i = 0; i < arr.length; i++) s += (arr[i] || 0);
+  return s * 10;
+}
+
+function aeAvgCenti(values) {
+  var arr = (values || []).slice().sort(function (a, b) { return a - b; });
+  if (arr.length < 4) return null;
+  var mid = arr.slice(1, arr.length - 1);
+  var sum = 0;
+  for (var i = 0; i < mid.length; i++) sum += toCenti(mid[i]);
+  return Math.round(sum / mid.length);
+}
+
+app.get('/api/m/overview', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  const curId = (m.config || {}).currentRoutineId;
+  if (!curId) return res.json({ ok: true, current: null, locked: m.status === 'locked', groups: {}, final: null });
+
+  const list = await store.listRoutines(m.id);
+  const cur = list.find(function (r) { return r.id === curId; }) || null;
+  const judges = await store.listJudges(m.id);
+
+  const groups = {};
+  const names = ['DA', 'DC', 'DB', 'A', 'E'];
+  for (const g of names) {
+    const members = judges.filter(function (j) { return seatGroup(j.seat) === g; });
+    if (!members.length) continue;
+    const subs = [];
+    for (const jd of members) {
+      const s = await store.latestSubmission(m.id, curId, jd.seat);
+      subs.push({ seat: jd.seat, name: jd.name, submitted: !!s, payload: s ? s.payload : null });
+    }
+    const agreed = await store.latestEvent(m.id, curId, 'agreed:' + g);
+    groups[g] = { members: subs, agreed: agreed ? agreed.payload : null };
+  }
+
+  const dKey = groups.DA ? 'DA' : (groups.DC ? 'DC' : null);
+  const d1 = dKey ? groups[dKey] : null;
+  const d2 = groups.DB || null;
+
+  const aMembers = groups.A ? groups.A.members.filter(function (x) { return x.submitted; }) : [];
+  const eMembers = groups.E ? groups.E.members.filter(function (x) { return x.submitted; }) : [];
+  const aVals = aMembers.map(function (x) { return x.payload.deduction; });
+  const eVals = eMembers.map(function (x) { return x.payload.deduction; });
+
+  const aAvg = aeAvgCenti(aVals);
+  const eAvg = aeAvgCenti(eVals);
+  const penaltyC = toCenti((m.config || {}).penalty || 0);
+
+  let final = null;
+  if (d1 && d1.agreed && d2 && d2.agreed && aAvg !== null && eAvg !== null) {
+    const d1c = sumCellsCenti(d1.agreed.cells) - (dKey === 'DA' ? toCenti(d1.agreed.other || 0) : 0);
+    const d2c = sumCellsCenti(d2.agreed.cells);
+    const total = d1c + d2c + (1000 - aAvg) + (1000 - eAvg) - penaltyC;
+    final = {
+      d1: d1c,
+      d2: d2c,
+      dKey: dKey,
+      aDeduction: aAvg,
+      eDeduction: eAvg,
+      aScore: 1000 - aAvg,
+      eScore: 1000 - eAvg,
+      penalty: penaltyC,
+      total: total
+    };
+  }
+
+  res.json({
+    ok: true,
+    current: cur,
+    locked: m.status === 'locked',
+    groups: groups,
+    aReady: aMembers.length,
+    eReady: eMembers.length,
+    final: final
+  });
+}));
+
+app.post('/api/m/lock', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  if (seatGroup(ctx.judge.seat) !== 'CHIEF') {
+    return res.status(403).json({ ok: false, error: '只有高裁可以锁定' });
+  }
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  await store.setMatchStatus(m.id, 'locked');
+  await store.appendEvent({ matchId: m.id, type: 'match.lock', actor: 'chief' });
+  res.json({ ok: true });
 }));
 
 app.get('/api/admin/matches/:id/events', adminOnly, needStore, wrap(async (req, res) => {

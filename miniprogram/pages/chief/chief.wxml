@@ -1,0 +1,96 @@
+<wxs module="p">
+module.exports = function (c) {
+  if (c === null || c === undefined) return '—';
+  return (c / 100).toFixed(2);
+};
+</wxs>
+
+<wxs module="d">
+module.exports = function (v10) {
+  if (v10 === null || v10 === undefined) return '—';
+  return (v10 / 10).toFixed(1);
+};
+</wxs>
+
+<wxs module="s">
+module.exports = function (cells, other) {
+  var t = 0;
+  if (cells) {
+    for (var i = 0; i < cells.length; i++) t += (cells[i] || 0);
+  }
+  t = t * 10 - (other || 0) * 10;
+  return (t / 100).toFixed(2);
+};
+</wxs>
+
+<view class="page">
+
+  <view wx:if="{{loading}}" class="tip">加载中…</view>
+
+  <block wx:elif="{{error}}">
+    <view class="tip">{{error}}</view>
+    <view class="retry" bindtap="load">重试</view>
+  </block>
+
+  <block wx:elif="{{!ov.current}}">
+    <view class="tip">当前没有进行中的选手</view>
+  </block>
+
+  <block wx:else>
+    <view class="top">
+      <view>
+        <text class="seq">第 {{ov.current.seq}} 位</text>
+        <text class="who">{{ov.current.athlete || ov.current.team || '未命名'}}</text>
+      </view>
+      <text class="tag {{ov.locked ? 'bad' : 'ok'}}">{{ov.locked ? '已锁定' : '进行中'}}</text>
+    </view>
+
+    <block wx:for="{{dGroups}}" wx:key="*this">
+      <view wx:if="{{ov.groups[item]}}" class="card">
+        <view class="ch">
+          <text class="ct">{{item}}</text>
+        </view>
+        <view class="members">
+          <text wx:for="{{ov.groups[item].members}}" wx:for-item="m" wx:key="seat"
+                class="mtag {{m.submitted ? 'on' : ''}}">{{m.seat}} {{m.submitted ? '已交' : '未交'}}</text>
+        </view>
+        <view class="ag" wx:if="{{ov.groups[item].agreed}}">
+          商定合计 <text class="agv">{{s(ov.groups[item].agreed.cells, ov.groups[item].agreed.other)}}</text>
+        </view>
+        <view class="ag wait" wx:else>待两人商定</view>
+      </view>
+    </block>
+
+    <view class="card" wx:for="{{aeGroups}}" wx:key="*this" wx:if="{{ov.groups[item]}}">
+      <view class="ch">
+        <text class="ct">{{item}}</text>
+        <text class="cv">{{ov.groups[item].members.length}} 人</text>
+      </view>
+      <view class="members">
+        <text wx:for="{{ov.groups[item].members}}" wx:for-item="m" wx:key="seat"
+              class="mtag {{m.submitted ? 'on' : ''}}">{{m.seat}} {{m.submitted ? d(m.payload.deduction) : '未交'}}</text>
+      </view>
+    </view>
+
+    <view class="final" wx:if="{{ov.final}}">
+      <view class="f-label">当前推算最终分</view>
+      <view class="f-val">{{p(ov.final.total)}}</view>
+      <view class="f-break">
+        <text>{{ov.final.dKey}} {{p(ov.final.d1)}}</text>
+        <text>DB {{p(ov.final.d2)}}</text>
+        <text>A {{p(ov.final.aScore)}}</text>
+        <text>E {{p(ov.final.eScore)}}</text>
+        <text>罚 {{p(ov.final.penalty)}}</text>
+      </view>
+    </view>
+    <view class="final wait" wx:else>
+      <view class="f-label">等待各组完成</view>
+      <view class="f-hint">D 组需两组商定，A/E 需 4 人全部提交</view>
+    </view>
+
+    <button class="btn primary" bindtap="lock" loading="{{locking}}" disabled="{{ov.locked}}">
+      {{ov.locked ? '已锁定' : '锁定本场最终分'}}
+    </button>
+  </block>
+
+</view>

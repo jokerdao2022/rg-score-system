@@ -4,6 +4,7 @@
     "pages/seat/seat",
     "pages/score/score",
     "pages/ae/ae",
+    "pages/chief/chief",
     "pages/index/index"
   ],
   "window": {
