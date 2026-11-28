@@ -7,7 +7,7 @@ const mysql = require('mysql2/promise');
 const { WebSocketServer } = require('ws');
 const SCHEMA = require('./db/schema');
 const createStore = require('./lib/store');
-const { encrypt, decrypt, newToken, newId } = require('./lib/crypto');
+const { encrypt, decrypt, newToken, newId, signChallenge, readChallenge } = require('./lib/crypto');
 
 const PORT = Number(process.env.PORT || 80);
 const DB_NAME = process.env.MYSQL_DATABASE || 'rgscore';
@@ -24,7 +24,6 @@ const state = {
 
 let pool = null;
 let store = null;
-const challenges = new Map();
 
 function parseAddress(raw) {
   if (!raw) return { host: '', port: 3306 };
@@ -247,6 +246,22 @@ app.post('/api/admin/judges/:id/unlock', adminOnly, needStore, wrap(async (req, 
   res.json({ ok: true });
 }));
 
+app.post('/api/admin/judges/:id/tail', adminOnly, needStore, wrap(async (req, res) => {
+  const j = await store.getJudge(req.params.id);
+  if (!j) return res.status(404).json({ ok: false, error: '裁判不存在' });
+  const tail = String((req.body && req.body.idTail) || '').trim().toUpperCase();
+  if (!/^[0-9X]{4}$/.test(tail)) {
+    return res.status(400).json({ ok: false, error: '后四位只能是数字或 X，共四位' });
+  }
+  const enc = encrypt(tail);
+  await pool.query(
+    'UPDATE judges SET id_tail_enc = ?, id_tail_iv = ?, id_tail_tag = ?, fail_count = 0 WHERE id = ?',
+    [enc.enc, enc.iv, enc.tag, j.id]
+  );
+  await store.appendEvent({ matchId: j.match_id, type: 'judge.tail.reset', actor: 'admin', seat: j.seat });
+  res.json({ ok: true });
+}));
+
 app.post('/api/admin/judges/:id/kick', adminOnly, needStore, wrap(async (req, res) => {
   const j = await store.getJudge(req.params.id);
   if (!j) return res.status(404).json({ ok: false, error: '裁判不存在' });
@@ -304,20 +319,15 @@ app.post('/api/login/start', needStore, wrap(async (req, res) => {
   if (live) return res.status(409).json({ ok: false, error: '该席位已在其他设备登录，如需换机请联系管理员' });
 
   const pos = 1 + Math.floor(Math.random() * 4);
-  const challengeId = newId('c');
-  challenges.set(challengeId, { judgeId: j.id, pos, exp: Date.now() + 5 * 60 * 1000 });
+  const challengeId = signChallenge(j.id, pos);
 
   res.json({ ok: true, challengeId, pos, seat: j.seat, name: j.name });
 }));
 
 app.post('/api/login/verify', needStore, wrap(async (req, res) => {
   const { challengeId, digit } = req.body || {};
-  const ch = challenges.get(challengeId);
+  const ch = readChallenge(challengeId);
   if (!ch) return res.status(400).json({ ok: false, error: '验证已失效，请重新选择姓名' });
-  if (Date.now() > ch.exp) {
-    challenges.delete(challengeId);
-    return res.status(400).json({ ok: false, error: '验证超时，请重新选择姓名' });
-  }
 
   const j = await store.getJudge(ch.judgeId);
   if (!j) return res.status(404).json({ ok: false, error: '裁判不存在' });
@@ -328,7 +338,6 @@ app.post('/api/login/verify', needStore, wrap(async (req, res) => {
 
   if (expect !== got) {
     const fails = await store.bumpFail(j.id);
-    challenges.delete(challengeId);
     await store.appendEvent({
       matchId: j.match_id, type: 'login.fail', actor: 'judge', seat: j.seat, payload: { fails }
     });
@@ -341,7 +350,6 @@ app.post('/api/login/verify', needStore, wrap(async (req, res) => {
     });
   }
 
-  challenges.delete(challengeId);
   await store.resetFail(j.id);
 
   const live = await store.findLiveSession(j.id);
@@ -428,11 +436,6 @@ const heartbeat = setInterval(() => {
     try { ws.ping(); } catch (e) {}
   });
 }, 25000);
-
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of challenges) if (now > v.exp) challenges.delete(k);
-}, 60000);
 
 function shutdown(sig) {
   console.log('[shutdown] ' + sig);

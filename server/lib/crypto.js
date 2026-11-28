@@ -39,4 +39,30 @@ function newId(prefix) {
   return (prefix || '') + crypto.randomBytes(8).toString('hex');
 }
 
-module.exports = { encrypt, decrypt, newToken, newId };
+function signChallenge(judgeId, pos, ttlMs) {
+  const exp = Date.now() + (ttlMs || 5 * 60 * 1000);
+  const payload = judgeId + '|' + pos + '|' + exp;
+  const sig = crypto.createHmac('sha256', KEY).update(payload).digest('base64url');
+  return Buffer.from(payload, 'utf8').toString('base64url') + '.' + sig;
+}
+
+function readChallenge(token) {
+  if (!token || typeof token !== 'string' || token.indexOf('.') < 0) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  let payload;
+  try {
+    payload = Buffer.from(parts[0], 'base64url').toString('utf8');
+  } catch (e) {
+    return null;
+  }
+  const expect = crypto.createHmac('sha256', KEY).update(payload).digest('base64url');
+  if (expect !== parts[1]) return null;
+  const seg = payload.split('|');
+  if (seg.length !== 3) return null;
+  const exp = Number(seg[2]);
+  if (!exp || Date.now() > exp) return null;
+  return { judgeId: seg[0], pos: Number(seg[1]) };
+}
+
+module.exports = { encrypt, decrypt, newToken, newId, signChallenge, readChallenge };

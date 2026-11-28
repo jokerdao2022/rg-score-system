@@ -9,7 +9,11 @@
     <view wx:if="{{loading}}" class="tip">加载中…</view>
 
     <view wx:elif="{{!matchId}}" class="tip">
-      请扫描赛事方提供的二维码进入
+      <view>请扫描赛事方提供的二维码进入</view>
+      <view class="manual">
+        <input class="mi" placeholder="或粘贴赛事 ID 调试" value="{{manualId}}" bindinput="onManualInput" />
+        <view class="mb" bindtap="manualGo">进入</view>
+      </view>
     </view>
 
     <view wx:elif="{{error}}" class="tip">

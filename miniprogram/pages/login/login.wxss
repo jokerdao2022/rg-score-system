@@ -91,6 +91,39 @@
   font-size: 28rpx;
 }
 
+.manual {
+  margin-top: 48rpx;
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+}
+
+.mi {
+  flex: 1;
+  height: 84rpx;
+  padding: 0 20rpx;
+  font-size: 26rpx;
+  background: #fff;
+  border: 1rpx solid #e3e2dd;
+  border-radius: 14rpx;
+  text-align: left;
+}
+
+.mb {
+  flex: 0 0 auto;
+  height: 84rpx;
+  line-height: 84rpx;
+  padding: 0 32rpx;
+  background: #1f5fa8;
+  color: #fff;
+  border-radius: 14rpx;
+  font-size: 28rpx;
+}
+
+.mb:active {
+  opacity: .85;
+}
+
 .stage {
   height: 220rpx;
   display: flex;

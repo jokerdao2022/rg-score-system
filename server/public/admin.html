@@ -178,7 +178,8 @@
           : (jd.online ? '<span class="tag ok">在线</span>' : '<span class="tag">未登录</span>');
         html += '<tr><td class="mono">' + esc(jd.seat) + '</td><td>' + esc(jd.name) + '</td><td>' + st + '</td><td>' +
           '<button class="ghost sm" data-kick="' + jd.id + '">踢下线</button> ' +
-          '<button class="ghost sm" data-unlock="' + jd.id + '">解锁</button></td></tr>';
+          '<button class="ghost sm" data-unlock="' + jd.id + '">解锁</button> ' +
+          '<button class="ghost sm" data-tail="' + jd.id + '">改后码</button></td></tr>';
       });
       html += '</table>';
 
@@ -256,6 +257,20 @@
         b.onclick = function () {
           api('/api/admin/judges/' + b.getAttribute('data-unlock') + '/unlock', { method: 'POST' })
             .then(renderDetail).catch(function (e) { alert(e.message); });
+        };
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tail]'), function (b) {
+        b.onclick = function () {
+          var v = prompt('输入新的身份证后四位（数字或 X）');
+          if (!v) return;
+          api('/api/admin/judges/' + b.getAttribute('data-tail') + '/tail', {
+            method: 'POST',
+            body: JSON.stringify({ idTail: v.trim() })
+          }).then(function () {
+            alert('已更新');
+            renderDetail();
+          }).catch(function (e) { alert(e.message); });
         };
       });
     }).catch(function (e) {

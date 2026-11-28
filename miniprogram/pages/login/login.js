@@ -8,6 +8,7 @@ Page({
     loading: true,
     loginOpen: true,
     full: false,
+    manualId: '',
     view: 'list',
     pick: {},
     input: '',
@@ -107,6 +108,18 @@ Page({
   },
 
   retry() {
+    this.loadMatch();
+  },
+
+  onManualInput(e) {
+    this.setData({ manualId: e.detail.value.trim() });
+  },
+
+  manualGo() {
+    var id = this.data.manualId;
+    if (!id) return;
+    wx.setStorageSync('rg_match_id', id);
+    this.setData({ matchId: id });
     this.loadMatch();
   }
 });
