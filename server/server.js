@@ -428,6 +428,7 @@ app.get('/api/m/current', needStore, wrap(async (req, res) => {
   const curId = (m.config || {}).currentRoutineId || null;
   const cur = curId ? list.find((r) => r.id === curId) || null : null;
   const mine = cur ? await store.latestSubmission(m.id, cur.id, ctx.judge.seat) : null;
+  const agreed = cur ? await store.latestEvent(m.id, cur.id, 'agreed') : null;
 
   res.json({
     ok: true,
@@ -441,7 +442,8 @@ app.get('/api/m/current', needStore, wrap(async (req, res) => {
     current: cur,
     routineCount: list.length,
     mySubmission: mine ? mine.payload : null,
-    submittedAt: mine ? mine.created_at : null
+    submittedAt: mine ? mine.created_at : null,
+    agreed: agreed ? agreed.payload : null
   });
 }));
 
@@ -488,11 +490,13 @@ app.get('/api/m/state', needStore, wrap(async (req, res) => {
   }
 
   const allSubmitted = peers.length > 0 && peers.every((p) => subs[p.seat]);
+  const agreed = await store.latestEvent(m.id, curId, 'agreed');
 
   res.json({
     ok: true,
     group: group,
     allSubmitted: allSubmitted,
+    agreed: agreed ? agreed.payload : null,
     peers: peers.map((p) => ({
       id: p.id,
       seat: p.seat,
@@ -502,6 +506,31 @@ app.get('/api/m/state', needStore, wrap(async (req, res) => {
       at: subs[p.seat] ? subs[p.seat].at : null
     }))
   });
+}));
+
+app.post('/api/m/agree', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+  if (m.status === 'locked') return res.status(423).json({ ok: false, error: '本场已锁定' });
+
+  const curId = (m.config || {}).currentRoutineId;
+  if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const body = req.body || {};
+  if (!Array.isArray(body.cells)) {
+    return res.status(400).json({ ok: false, error: '商定数据不完整' });
+  }
+
+  await store.appendEvent({
+    matchId: m.id, routineId: curId, type: 'agreed',
+    actor: 'judge', seat: ctx.judge.seat,
+    payload: { cells: body.cells, other: Number(body.other) || 0, by: ctx.judge.seat }
+  });
+
+  res.json({ ok: true, at: Date.now() });
 }));
 
 app.get('/api/admin/matches/:id/events', adminOnly, needStore, wrap(async (req, res) => {

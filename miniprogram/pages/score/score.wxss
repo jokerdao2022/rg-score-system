@@ -227,3 +227,98 @@
   background: #1f5fa8;
   color: #fff;
 }
+
+.btn.ghost {
+  background: #fff;
+  color: #1d1d1b;
+  border: 1rpx solid #d8d7d2;
+  margin-top: 12rpx;
+}
+
+.cmpbar {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.cb-item {
+  flex: 1;
+  background: #fff;
+  border: 1rpx solid #e3e2dd;
+  border-radius: 14rpx;
+  padding: 16rpx 8rpx;
+  text-align: center;
+}
+
+.cb-k {
+  display: block;
+  font-size: 22rpx;
+  color: #8a8a84;
+}
+
+.cb-v {
+  display: block;
+  font-size: 38rpx;
+  font-weight: 600;
+  margin-top: 4rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.cb-v.red {
+  color: #c0392b;
+}
+
+.cmp-note {
+  font-size: 23rpx;
+  color: #8a8a84;
+  margin-bottom: 14rpx;
+  line-height: 1.5;
+}
+
+.cell2 {
+  width: calc(20% - 9.6rpx);
+  box-sizing: border-box;
+  background: #fff;
+  border: 1rpx solid #e3e2dd;
+  border-radius: 12rpx;
+  padding: 8rpx 0 10rpx;
+  text-align: center;
+}
+
+.cell2 .idx {
+  display: block;
+  font-size: 19rpx;
+  color: #b4b2a9;
+  line-height: 1.1;
+}
+
+.cell2 .m,
+.cell2 .p {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell2 .p {
+  color: #8a8a84;
+}
+
+.cell2.diff {
+  background: #fdf6e3;
+  border-color: #e8d9a8;
+}
+
+.cell2 .m.pick,
+.cell2 .p.pick {
+  color: #1f5fa8;
+  font-weight: 600;
+}
+
+.agreed {
+  font-size: 23rpx;
+  color: #0a7c42;
+  text-align: center;
+  margin: 12rpx 0;
+}

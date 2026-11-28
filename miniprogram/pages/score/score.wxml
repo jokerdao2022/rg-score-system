@@ -1,14 +1,26 @@
 <wxs module="f">
 module.exports = function (v) {
+  if (v === null || v === undefined) return '—';
   return (v / 10).toFixed(1);
 };
 </wxs>
 
 <wxs module="sum">
 module.exports = function (cells) {
+  if (!cells || !cells.length) return '0.0';
   var s = 0;
-  for (var i = 0; i < cells.length; i++) s += cells[i];
+  for (var i = 0; i < cells.length; i++) s += (cells[i] || 0);
   return (s / 10).toFixed(1);
+};
+</wxs>
+
+<wxs module="gap">
+module.exports = function (a, b) {
+  if (!a || !b || !a.length || !b.length) return '—';
+  var x = 0, y = 0;
+  for (var i = 0; i < a.length; i++) x += (a[i] || 0);
+  for (var j = 0; j < b.length; j++) y += (b[j] || 0);
+  return (Math.abs(x - y) / 10).toFixed(1);
 };
 </wxs>
 
@@ -21,7 +33,7 @@ module.exports = function (cells) {
     <view class="retry" bindtap="load">重试</view>
   </block>
 
-  <block wx:else>
+  <block wx:elif="{{view === 'entry'}}">
     <view class="top">
       <view class="meta">
         <text class="seq">第 {{current.seq}} 位</text>
@@ -31,7 +43,7 @@ module.exports = function (cells) {
       <view class="seat">{{judge.seat}}</view>
     </view>
 
-    <view class="status" wx:if="{{submitted}}">已提交，可在对方提交后互看</view>
+    <view class="status" wx:if="{{submitted}}">已提交，等待 {{peerSeat || '同组裁判'}} 提交后可比对</view>
 
     <view class="grid">
       <view wx:for="{{cells}}" wx:key="index"
@@ -75,6 +87,59 @@ module.exports = function (cells) {
     <button class="btn primary" bindtap="submit" loading="{{submitting}}">
       {{submitted ? '重新提交' : '提交本组分数'}}
     </button>
+    <button wx:if="{{submitted}}" class="btn ghost" bindtap="toCompare">查看比对</button>
+  </block>
+
+  <block wx:elif="{{view === 'compare' && peer}}">
+    <view class="top">
+      <view class="meta">
+        <text class="seq">第 {{current.seq}} 位</text>
+        <text class="who">比对与商定</text>
+      </view>
+      <view class="seat">{{judge.seat}} ⇄ {{peerSeat}}</view>
+    </view>
+
+    <view class="cmpbar">
+      <view class="cb-item">
+        <text class="cb-k">我的</text>
+        <text class="cb-v">{{sum(cells)}}</text>
+      </view>
+      <view class="cb-item">
+        <text class="cb-k">对方</text>
+        <text class="cb-v">{{sum(peer.cells)}}</text>
+      </view>
+      <view class="cb-item">
+        <text class="cb-k">差</text>
+        <text class="cb-v red">{{gap(cells, peer.cells)}}</text>
+      </view>
+    </view>
+
+    <view class="cmp-note">黄底为不一致的格子，点一下切换采用谁的值</view>
+
+    <view class="grid">
+      <view wx:for="{{cells}}" wx:key="index"
+            class="cell2 {{item === peer.cells[index] ? 'same' : 'diff'}}"
+            data-i="{{index}}" bindtap="toggleCell">
+        <text class="idx">{{index + 1}}</text>
+        <text class="m {{agreeCells[index] === item ? 'pick' : ''}}">{{f(item)}}</text>
+        <text class="p {{agreeCells[index] === peer.cells[index] && item !== peer.cells[index] ? 'pick' : ''}}">{{f(peer.cells[index])}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{showOther}}" class="other">
+      <text class="ok">其他扣分</text>
+      <text class="ov">我 {{other > 0 ? '-' + f(other) : '未扣'}} · 对方 {{peer.other > 0 ? '-' + f(peer.other) : '未扣'}}</text>
+    </view>
+
+    <view class="sum">
+      <text class="sum-k">商定合计</text>
+      <text class="sum-v">{{sum(agreeCells.length ? agreeCells : cells)}}</text>
+    </view>
+
+    <view class="agreed" wx:if="{{agreed}}">已提交商定分，改动后需再点一次确认</view>
+
+    <button class="btn primary" bindtap="confirmAgree" loading="{{agreeing}}">确认商定分</button>
+    <button class="btn ghost" bindtap="backToEntry">返回修改我的分</button>
   </block>
 
 </view>

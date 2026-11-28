@@ -134,6 +134,19 @@ module.exports = function createStore(pool) {
       return row;
     },
 
+    async latestEvent(matchId, routineId, type) {
+      const [rows] = await pool.query(
+        `SELECT * FROM events
+         WHERE match_id = ? AND routine_id = ? AND type = ?
+         ORDER BY id DESC LIMIT 1`,
+        [matchId, routineId, type]
+      );
+      if (!rows.length) return null;
+      const row = rows[0];
+      try { row.payload = JSON.parse(row.payload || '{}'); } catch (e) { row.payload = {}; }
+      return row;
+    },
+
     async listEvents(matchId, limit) {
       const [rows] = await pool.query(
         'SELECT * FROM events WHERE match_id = ? ORDER BY id DESC LIMIT ?',
