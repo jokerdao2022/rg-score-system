@@ -495,6 +495,7 @@ app.get('/api/m/state', needStore, wrap(async (req, res) => {
 
   res.json({
     ok: true,
+    routineId: curId,
     group: group,
     allSubmitted: allSubmitted,
     agreed: agreed ? agreed.payload : null,
@@ -593,7 +594,10 @@ app.get('/api/m/overview', needStore, wrap(async (req, res) => {
 
   const aAvg = aeAvgCenti(aVals);
   const eAvg = aeAvgCenti(eVals);
-  const penaltyC = toCenti((m.config || {}).penalty || 0);
+  const pen = await store.latestEvent(m.id, curId, 'penalty');
+  const penaltyC = pen
+    ? (Math.round(Number(pen.payload.timeout) || 0) + Math.round(Number(pen.payload.outOfBounds) || 0))
+    : 0;
 
   let final = null;
   if (d1 && d1.agreed && d2 && d2.agreed && aAvg !== null && eAvg !== null) {
@@ -620,8 +624,52 @@ app.get('/api/m/overview', needStore, wrap(async (req, res) => {
     groups: groups,
     aReady: aMembers.length,
     eReady: eMembers.length,
+    penalty: pen ? pen.payload : { timeout: 0, outOfBounds: 0 },
     final: final
   });
+}));
+
+app.post('/api/m/penalty', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  if (seatGroup(ctx.judge.seat) !== 'CHIEF') {
+    return res.status(403).json({ ok: false, error: '只有高裁可以录罚分' });
+  }
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+  if (m.status === 'locked') return res.status(423).json({ ok: false, error: '本场已锁定' });
+
+  const curId = (m.config || {}).currentRoutineId;
+  if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const body = req.body || {};
+  const timeout = Math.max(0, Math.round(Number(body.timeout) || 0));
+  const outOfBounds = Math.max(0, Math.round(Number(body.outOfBounds) || 0));
+
+  await store.appendEvent({
+    matchId: m.id, routineId: curId, type: 'penalty', actor: 'chief',
+    payload: { timeout, outOfBounds }
+  });
+
+  res.json({ ok: true, timeout, outOfBounds });
+}));
+
+app.post('/api/m/unlock', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  if (seatGroup(ctx.judge.seat) !== 'CHIEF') {
+    return res.status(403).json({ ok: false, error: '只有高裁可以解锁' });
+  }
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  await store.setMatchStatus(m.id, 'running');
+  await store.appendEvent({ matchId: m.id, type: 'match.unlock', actor: 'chief' });
+  res.json({ ok: true });
 }));
 
 app.post('/api/m/lock', needStore, wrap(async (req, res) => {

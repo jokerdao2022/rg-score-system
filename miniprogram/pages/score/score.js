@@ -99,6 +99,10 @@ Page({
     var that = this;
     var token = wx.getStorageSync('rg_token');
     api.get('/api/m/state', token).then(function (res) {
+      if (res.routineId && that.data.current && res.routineId !== that.data.current.id) {
+        that.load();
+        return;
+      }
       if (!res.allSubmitted) return;
       var mySeat = that.data.judge.seat;
       var peer = (res.peers || []).filter(function (p) { return p.seat !== mySeat; })[0];

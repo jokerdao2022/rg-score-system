@@ -178,3 +178,58 @@
   background: #c9d4e3;
   color: #fff;
 }
+
+.pen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10rpx 0;
+}
+
+.pk {
+  font-size: 27rpx;
+  color: #6b6b66;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.st {
+  width: 64rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  text-align: center;
+  border-radius: 12rpx;
+  background: #eeedea;
+  font-size: 36rpx;
+  color: #2c2c2a;
+}
+
+.st:active {
+  background: #dfe7f2;
+}
+
+.pv {
+  min-width: 110rpx;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn.ghost {
+  background: #fff;
+  color: #1d1d1b;
+  border: 1rpx solid #d8d7d2;
+  margin-top: 12rpx;
+}
+
+.btn.sm {
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 27rpx;
+  margin-top: 14rpx;
+}

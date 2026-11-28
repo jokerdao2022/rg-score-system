@@ -7,7 +7,10 @@ Page({
     error: '',
     locking: false,
     dGroups: ['DA', 'DC', 'DB'],
-    aeGroups: ['A', 'E']
+    aeGroups: ['A', 'E'],
+    penTimeout: 0,
+    penOut: 0,
+    savingPen: false
   },
 
   onLoad() {
@@ -44,9 +47,61 @@ Page({
     }
     if (!silent) this.setData({ loading: true });
     api.get('/api/m/overview', token).then(function (res) {
-      that.setData({ loading: false, ov: res, error: '' });
+      var patch = { loading: false, ov: res, error: '' };
+      if (res.penalty) {
+        patch.penTimeout = Number(res.penalty.timeout) || 0;
+        patch.penOut = Number(res.penalty.outOfBounds) || 0;
+      }
+      that.setData(patch);
     }).catch(function (e) {
       if (!silent) that.setData({ loading: false, error: e.message });
+    });
+  },
+
+  stepPen(e) {
+    var which = e.currentTarget.dataset.w;
+    var dir = Number(e.currentTarget.dataset.d);
+    var key = which === 'timeout' ? 'penTimeout' : 'penOut';
+    var v = Math.max(0, (this.data[key] || 0) + dir * 5);
+    var patch = {};
+    patch[key] = v;
+    this.setData(patch);
+  },
+
+  savePenalty() {
+    if (this.data.savingPen) return;
+    var that = this;
+    this.setData({ savingPen: true });
+    var token = wx.getStorageSync('rg_token');
+    api.post('/api/m/penalty', {
+      timeout: this.data.penTimeout,
+      outOfBounds: this.data.penOut
+    }, token).then(function () {
+      that.setData({ savingPen: false });
+      wx.showToast({ title: '罚分已记录', icon: 'success' });
+      that.load(true);
+    }).catch(function (e) {
+      that.setData({ savingPen: false });
+      wx.showToast({ title: e.message, icon: 'none', duration: 2500 });
+    });
+  },
+
+  unlock() {
+    var that = this;
+    wx.showModal({
+      title: '解除锁定',
+      content: '解锁后各席位可以继续改分，操作会留痕',
+      confirmText: '解锁',
+      success: function (r) {
+        if (!r.confirm) return;
+        var token = wx.getStorageSync('rg_token');
+        api.post('/api/m/unlock', {}, token).then(function () {
+          wx.showToast({ title: '已解锁', icon: 'success' });
+          that.load(true);
+        }).catch(function (e) {
+          wx.showToast({ title: e.message, icon: 'none' });
+        });
+      }
     });
   },
 

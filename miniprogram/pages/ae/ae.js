@@ -18,6 +18,43 @@ Page({
     this.load();
   },
 
+  onShow() {
+    this.startPoll();
+  },
+
+  onHide() {
+    this.stopPoll();
+  },
+
+  onUnload() {
+    this.stopPoll();
+  },
+
+  startPoll() {
+    var that = this;
+    this.stopPoll();
+    this.timer = setInterval(function () {
+      var token = wx.getStorageSync('rg_token');
+      if (!token) return;
+      api.get('/api/m/current', token).then(function (res) {
+        if (!res.current) {
+          that.setData({ current: null, error: '当前没有进行中的选手' });
+          return;
+        }
+        if (that.data.current && res.current.id !== that.data.current.id) {
+          that.load();
+        }
+      }).catch(function () {});
+    }, 5000);
+  },
+
+  stopPoll() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  },
+
   load() {
     var that = this;
     var token = wx.getStorageSync('rg_token');

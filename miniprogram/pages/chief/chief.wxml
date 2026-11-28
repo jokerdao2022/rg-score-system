@@ -72,6 +72,30 @@ module.exports = function (cells, other) {
       </view>
     </view>
 
+    <view class="card">
+      <view class="ch">
+        <text class="ct">罚分</text>
+        <text class="cv">步进 0.05</text>
+      </view>
+      <view class="pen">
+        <text class="pk">超时</text>
+        <view class="steps">
+          <view class="st" data-w="timeout" data-d="-1" bindtap="stepPen">−</view>
+          <text class="pv">{{p(penTimeout)}}</text>
+          <view class="st" data-w="timeout" data-d="1" bindtap="stepPen">+</view>
+        </view>
+      </view>
+      <view class="pen">
+        <text class="pk">出界</text>
+        <view class="steps">
+          <view class="st" data-w="out" data-d="-1" bindtap="stepPen">−</view>
+          <text class="pv">{{p(penOut)}}</text>
+          <view class="st" data-w="out" data-d="1" bindtap="stepPen">+</view>
+        </view>
+      </view>
+      <button class="btn ghost sm" bindtap="savePenalty" loading="{{savingPen}}">保存罚分</button>
+    </view>
+
     <view class="final" wx:if="{{ov.final}}">
       <view class="f-label">当前推算最终分</view>
       <view class="f-val">{{p(ov.final.total)}}</view>
@@ -91,6 +115,7 @@ module.exports = function (cells, other) {
     <button class="btn primary" bindtap="lock" loading="{{locking}}" disabled="{{ov.locked}}">
       {{ov.locked ? '已锁定' : '锁定本场最终分'}}
     </button>
+    <button wx:if="{{ov.locked}}" class="btn ghost" bindtap="unlock">解除锁定</button>
   </block>
 
 </view>
