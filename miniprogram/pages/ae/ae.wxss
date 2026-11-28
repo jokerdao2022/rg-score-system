@@ -1,0 +1,169 @@
+.page {
+  padding: 28rpx 28rpx 64rpx;
+  box-sizing: border-box;
+}
+
+.tip {
+  padding: 160rpx 0;
+  text-align: center;
+  font-size: 30rpx;
+  color: #6b6b66;
+}
+
+.retry {
+  text-align: center;
+  color: #1f5fa8;
+  font-size: 28rpx;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24rpx;
+}
+
+.seq {
+  display: inline-block;
+  font-size: 24rpx;
+  color: #fff;
+  background: #1f5fa8;
+  border-radius: 8rpx;
+  padding: 2rpx 12rpx;
+  margin-right: 12rpx;
+}
+
+.who {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.seat {
+  font-size: 28rpx;
+  color: #6b6b66;
+  letter-spacing: 1rpx;
+}
+
+.stage {
+  height: 260rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24rpx;
+}
+
+.ph {
+  font-size: 32rpx;
+  color: #b4b2a9;
+}
+
+.big {
+  font-size: 128rpx;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #1d1d1b;
+}
+
+.dot {
+  color: #b4b2a9;
+}
+
+.dim {
+  color: #d3d1c7;
+}
+
+.cap {
+  margin-top: 18rpx;
+  font-size: 28rpx;
+  color: #6b6b66;
+}
+
+.label {
+  font-size: 24rpx;
+  color: #8a8a84;
+  margin: 8rpx 0 12rpx;
+  letter-spacing: 1rpx;
+}
+
+.row5 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-bottom: 20rpx;
+}
+
+.key {
+  width: calc(20% - 11.2rpx);
+  height: 108rpx;
+  line-height: 108rpx;
+  text-align: center;
+  background: #fff;
+  border: 1rpx solid #e3e2dd;
+  border-radius: 16rpx;
+  font-size: 44rpx;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.key:active {
+  background: #dfe7f2;
+}
+
+.key.on {
+  background: #1f5fa8;
+  color: #fff;
+  border-color: #1f5fa8;
+}
+
+.key.off {
+  color: #d3d1c7;
+}
+
+.extras {
+  display: flex;
+  gap: 14rpx;
+  margin-bottom: 24rpx;
+}
+
+.key.xe {
+  flex: 1;
+  width: auto;
+  height: 92rpx;
+  line-height: 92rpx;
+  font-size: 30rpx;
+  color: #2c2c2a;
+  background: #eeedea;
+  border-color: #e3e2dd;
+}
+
+.btn {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  border-radius: 18rpx;
+  padding: 0;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn.primary {
+  background: #1f5fa8;
+  color: #fff;
+}
+
+.btn.wait {
+  background: #c9d4e3;
+}
+
+.status {
+  margin-top: 20rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #0a7c42;
+}

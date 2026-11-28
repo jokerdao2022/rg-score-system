@@ -366,8 +366,13 @@ app.post('/api/login/verify', needStore, wrap(async (req, res) => {
   if (live) return res.status(409).json({ ok: false, error: '该席位刚刚在另一台设备登录' });
 
   const token = newToken();
-  await store.createSession({ token, matchId: j.match_id, judgeId: j.id, openid: '', device: '' });
-  await store.appendEvent({ matchId: j.match_id, type: 'login.ok', actor: 'judge', seat: j.seat });
+  const openid = req.get('x-wx-openid') || req.get('x-wx-from-openid') || '';
+  const device = String(req.get('user-agent') || '').slice(0, 150);
+  await store.createSession({ token, matchId: j.match_id, judgeId: j.id, openid, device });
+  await store.appendEvent({
+    matchId: j.match_id, type: 'login.ok', actor: 'judge', seat: j.seat,
+    payload: { openid: openid ? 'yes' : 'none' }
+  });
 
   res.json({
     ok: true,

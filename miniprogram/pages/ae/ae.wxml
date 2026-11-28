@@ -1,0 +1,64 @@
+<wxs module="f">
+module.exports = function (v) {
+  return (v / 10).toFixed(1);
+};
+</wxs>
+
+<view class="page">
+
+  <view wx:if="{{loading}}" class="tip">加载中…</view>
+
+  <block wx:elif="{{error}}">
+    <view class="tip">{{error}}</view>
+    <view class="retry" bindtap="load">重试</view>
+  </block>
+
+  <block wx:else>
+    <view class="top">
+      <view>
+        <text class="seq">第 {{current.seq}} 位</text>
+        <text class="who">{{current.athlete || current.team || '未命名'}}</text>
+      </view>
+      <view class="seat">{{judge.seat}}</view>
+    </view>
+
+    <view class="stage">
+      <block wx:if="{{intPart === null}}">
+        <view class="ph">先点整数位</view>
+      </block>
+      <block wx:elif="{{decPart === null}}">
+        <view class="big">{{intPart}}<text class="dot">.</text><text class="dim">?</text></view>
+        <view class="cap">再点小数位</view>
+      </block>
+      <block wx:else>
+        <view class="big">{{intPart}}<text class="dot">.</text>{{decPart}}</view>
+        <view class="cap">扣 {{intPart}}.{{decPart}} 分，得 {{f(100 - (intPart * 10 + decPart))}} 分</view>
+      </block>
+    </view>
+
+    <view class="label">整数位</view>
+    <view class="row5">
+      <view wx:for="{{nums}}" wx:key="*this"
+            class="key {{intPart === item ? 'on' : ''}}" data-n="{{item}}" bindtap="pickInt">{{item}}</view>
+    </view>
+
+    <view class="label">小数位</view>
+    <view class="row5">
+      <view wx:for="{{nums}}" wx:key="*this"
+            class="key {{decPart === item && intPart !== null ? 'on' : ''}} {{intPart === null ? 'off' : ''}}"
+            data-n="{{item}}" bindtap="pickDec">{{item}}</view>
+    </view>
+
+    <view class="extras">
+      <view class="key xe" bindtap="full">10.0</view>
+      <view class="key xe" bindtap="clear">重选</view>
+    </view>
+
+    <button class="btn primary {{intPart === null || decPart === null ? 'wait' : ''}}" bindtap="submit" loading="{{submitting}}">
+      {{submitted ? '重新提交' : '确认提交'}}
+    </button>
+
+    <view class="status" wx:if="{{submitted}}">已提交，可在高裁确认前修改</view>
+  </block>
+
+</view>

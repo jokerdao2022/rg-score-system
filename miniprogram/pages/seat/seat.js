@@ -45,7 +45,10 @@ Page({
   },
 
   goScore() {
-    wx.navigateTo({ url: '/pages/score/score' });
+    var seat = (this.data.judge && this.data.judge.seat) || '';
+    var url = '/pages/score/score';
+    if (/^[AE]\d$/.test(seat)) url = '/pages/ae/ae';
+    wx.navigateTo({ url: url });
   },
 
   toLogin(msg) {

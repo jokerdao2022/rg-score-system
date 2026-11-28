@@ -3,6 +3,7 @@
     "pages/login/login",
     "pages/seat/seat",
     "pages/score/score",
+    "pages/ae/ae",
     "pages/index/index"
   ],
   "window": {
