@@ -145,6 +145,33 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  function fmtMs(ms) {
+    if (!ms) return '0 秒';
+    var s = Math.round(ms / 1000);
+    if (s < 60) return s + ' 秒';
+    var m = Math.floor(s / 60);
+    return m + ' 分 ' + (s % 60) + ' 秒';
+  }
+
+  function loadPresence(matchId) {
+    var box = $('presenceBody');
+    if (!box) return;
+    api('/api/admin/matches/' + matchId + '/presence').then(function (j) {
+      if (!j.summary || !j.summary.length) {
+        box.innerHTML = '<span class="s">暂无记录。裁判切出小程序会记在这里。</span>';
+        return;
+      }
+      var html = '<table><tr><th>席位</th><th>离开次数</th><th>累计时长</th></tr>';
+      j.summary.forEach(function (x) {
+        html += '<tr><td class="mono">' + esc(x.seat) + '</td><td>' + x.leaves + ' 次</td><td>' + fmtMs(x.totalMs) + '</td></tr>';
+      });
+      html += '</table>';
+      box.innerHTML = html;
+    }).catch(function (e) {
+      box.innerHTML = '<span class="s">' + esc(e.message) + '</span>';
+    });
+  }
+
   function seatOptions(type) {
     var d = type === 'group' ? ['DC1', 'DC2'] : ['DA1', 'DA2'];
     var list = d.concat(['DB1', 'DB2']);
@@ -198,6 +225,8 @@
       html += '<button id="btnAddJudge">添加</button></div>';
       html += '<p class="hint">后四位用于登录验证，加密存储，赛事结束后可清除。</p></div>';
 
+      html += '<div class="card" id="presenceCard"><h2>跳出记录</h2><div id="presenceBody"><span class="s">加载中…</span></div></div>';
+
       html += '<div class="card"><h2>出场顺序（' + routines.length + '）</h2>';
       html += '<table><tr><th>序</th><th>队伍</th><th>选手</th><th>器械</th></tr>';
       if (!routines.length) html += '<tr><td colspan="4" class="empty">还没有录入</td></tr>';
@@ -213,6 +242,8 @@
         '<button id="btnAddRoutine">添加到队列</button></div></div>';
 
       $('detail').innerHTML = html;
+
+      loadPresence(currentId);
 
       var copyBtn = $('btnCopyId');
       if (copyBtn) copyBtn.onclick = function () {

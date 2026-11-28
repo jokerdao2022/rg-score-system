@@ -29,6 +29,7 @@ Page({
   },
 
   onShow() {
+    wx.setStorageSync('rg_presence_ctx', { on: true, stage: 'D 类录入' });
     if (this.data.submitted) this.startPoll();
   },
 
@@ -37,6 +38,7 @@ Page({
   },
 
   onUnload() {
+    wx.removeStorageSync('rg_presence_ctx');
     this.stopPoll();
   },
 

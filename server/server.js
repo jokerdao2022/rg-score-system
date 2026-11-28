@@ -643,6 +643,36 @@ app.get('/api/m/overview', needStore, wrap(async (req, res) => {
   res.json(Object.assign({ ok: true }, ov));
 }));
 
+app.post('/api/m/presence', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+
+  const body = req.body || {};
+  const kind = String(body.kind || '');
+  if (['leave', 'return', 'offline', 'online'].indexOf(kind) < 0) {
+    return res.status(400).json({ ok: false, error: '类型不正确' });
+  }
+
+  await store.appendEvent({
+    matchId: m.id,
+    routineId: (m.config || {}).currentRoutineId || null,
+    type: 'presence',
+    actor: 'judge',
+    seat: ctx.judge.seat,
+    payload: {
+      kind: kind,
+      at: Number(body.at) || Date.now(),
+      durationMs: Math.max(0, Number(body.durationMs) || 0),
+      stage: String(body.stage || '').slice(0, 40)
+    }
+  });
+
+  res.json({ ok: true });
+}));
+
 app.get('/api/record/:id', needStore, wrap(async (req, res) => {
   const m = await store.getMatch(req.params.id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
@@ -716,6 +746,32 @@ app.post('/api/m/lock', needStore, wrap(async (req, res) => {
 app.get('/api/admin/matches/:id/events', adminOnly, needStore, wrap(async (req, res) => {
   const rows = await store.listEvents(req.params.id, Number(req.query.limit) || 200);
   res.json({ ok: true, events: rows });
+}));
+
+app.get('/api/admin/matches/:id/presence', adminOnly, needStore, wrap(async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT seat, payload FROM events
+     WHERE match_id = ? AND type = 'presence'
+     ORDER BY id DESC LIMIT 500`,
+    [req.params.id]
+  );
+
+  const list = rows.map(function (r) {
+    var p = {};
+    try { p = JSON.parse(r.payload || '{}'); } catch (e) {}
+    return { seat: r.seat, kind: p.kind, at: p.at, durationMs: p.durationMs, stage: p.stage };
+  });
+
+  const bySeat = {};
+  list.forEach(function (it) {
+    if (!bySeat[it.seat]) bySeat[it.seat] = { seat: it.seat, leaves: 0, totalMs: 0, last: 0 };
+    var s = bySeat[it.seat];
+    if (it.kind === 'leave') s.leaves += 1;
+    if (it.kind === 'return') s.totalMs += Number(it.durationMs) || 0;
+    if (it.at && it.at > s.last) s.last = it.at;
+  });
+
+  res.json({ ok: true, list: list.slice(0, 120), summary: Object.values(bySeat) });
 }));
 
 app.post('/api/admin/matches/:id/next', adminOnly, needStore, wrap(async (req, res) => {

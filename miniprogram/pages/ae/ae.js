@@ -19,6 +19,7 @@ Page({
   },
 
   onShow() {
+    wx.setStorageSync('rg_presence_ctx', { on: true, stage: 'A/E 录入' });
     this.startPoll();
   },
 
@@ -27,6 +28,7 @@ Page({
   },
 
   onUnload() {
+    wx.removeStorageSync('rg_presence_ctx');
     this.stopPoll();
   },
 
