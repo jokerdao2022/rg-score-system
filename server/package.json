@@ -1,0 +1,15 @@
+{
+  "name": "rg-score-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "赛事现场评分与汇总服务端",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mysql2": "^3.11.3",
+    "ws": "^8.18.0"
+  }
+}

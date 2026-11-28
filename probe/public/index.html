@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>裁判端环境测试</title>
+<style>
+  :root{
+    --bg:#f5f5f3; --card:#ffffff; --line:#e3e2dd; --ink:#1d1d1b; --sub:#6b6b66;
+    --ok:#0a7c42; --bad:#c0392b; --warn:#a8730f; --accent:#1f5fa8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
+  body{padding:14px 14px calc(28px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+  h1{font-size:20px;font-weight:600;margin:4px 0 2px;letter-spacing:.2px}
+  .lead{font-size:13px;color:var(--sub);margin:0 0 14px}
+  .code{display:inline-block;background:#e9e8e3;border-radius:6px;padding:1px 8px;font-weight:600;letter-spacing:1px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;margin-bottom:10px}
+  .card h2{font-size:14px;font-weight:600;margin:0 0 10px;color:var(--sub);letter-spacing:.3px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;font-size:15px}
+  .row .k{color:var(--sub);font-size:13px;flex:0 0 auto}
+  .row .v{font-variant-numeric:tabular-nums;font-weight:500;text-align:right}
+  .big{font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)} .sub{color:var(--sub)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:600;
+    background:var(--accent);color:#fff;margin-top:6px;cursor:pointer}
+  .btn:active{opacity:.85}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.small{padding:11px;font-size:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid2 .card{margin-bottom:0}
+  .hint{font-size:12.5px;color:var(--sub);margin:8px 0 0;line-height:1.5}
+  ol.steps{margin:0;padding-left:0;list-style:none;counter-reset:s}
+  ol.steps li{position:relative;padding:11px 0 11px 40px;border-top:1px solid #f0efeb;font-size:14.5px;cursor:pointer}
+  ol.steps li:first-child{border-top:0}
+  ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:11px;
+    width:26px;height:26px;border-radius:50%;background:#eeedea;color:#555;font-size:13px;
+    display:flex;align-items:center;justify-content:center;font-weight:600}
+  ol.steps li.done::before{content:"\2713";background:var(--ok);color:#fff}
+  ol.steps li.done{color:#8a8a84;text-decoration:line-through;text-decoration-color:#c9c9c2}
+  .logbox{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.7;color:#3a3a37;
+    background:#faf9f6;border-radius:8px;padding:8px 10px;margin-top:4px}
+  .logline{display:flex;gap:8px;white-space:nowrap}
+  .logline .t{color:#a0a09a;flex:0 0 auto}
+  .logline .e{overflow:hidden;text-overflow:ellipsis}
+  .tick{font-size:12px;color:var(--warn);margin-top:6px;min-height:16px}
+  .verdict{font-size:14px;line-height:1.75;white-space:pre-wrap}
+  .pill{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:20px;background:#eeedea;color:#555;margin-left:6px;vertical-align:1px}
+  .hidden{display:none}
+  .foot{font-size:12px;color:#a0a09a;text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+
+<h1>裁判端环境测试 <span class="pill" id="code">----</span></h1>
+<p class="lead">在微信里打开、用手机做。做完 6 步点最下面的按钮，把结论截图发我。</p>
+
+<div class="grid2">
+  <div class="card">
+    <h2>屏幕常亮</h2>
+    <div class="big" id="wlState">未申请</div>
+    <div class="hint" id="wlHint">点下面按钮申请</div>
+  </div>
+  <div class="card">
+    <h2>连接</h2>
+    <div class="big" id="wsState">连接中</div>
+    <div class="hint" id="wsHint">通道 --</div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:10px">
+  <h2>前后台侦测</h2>
+  <div class="row"><span class="k">系统记到的离开次数</span><span class="v" id="hiddenCount">0</span></div>
+  <div class="row"><span class="k">你手动标记的次数</span><span class="v" id="manualCount">0</span></div>
+  <div class="row"><span class="k">累计离开时长</span><span class="v" id="awayTotal">0 秒</span></div>
+  <div class="row"><span class="k">当前状态</span><span class="v" id="visState">前台</span></div>
+  <button class="btn ghost small" id="btnManual" style="margin-top:8px">我刚从后台回来，手动标记一次</button>
+  <p class="hint">每切一次回来点一下这个按钮。最后对比两个数字：系统全记到了就是可靠，少记就是漏报。</p>
+</div>
+
+<div class="card">
+  <h2>按顺序做完这 6 步</h2>
+  <ol class="steps" id="steps">
+    <li data-k="1">点“申请常亮”，记下是否成功</li>
+    <li data-k="2">切到微信聊天列表，停 30 秒，再点回本页；回来点上面的“手动标记”</li>
+    <li data-k="3">锁屏 30 秒，解锁回到本页；再标记一次</li>
+    <li data-k="4">用另一部手机打进来（或拨 10086 后挂断），回到本页；再标记一次</li>
+    <li data-k="5">下拉通知栏再收起（安卓做；iPhone 从左上角下拉也行）</li>
+    <li data-k="6">回到本页看常亮是否还在，然后点最下面“生成结论”</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>心跳往返</h2>
+  <div class="row"><span class="k">最近一次</span><span class="v" id="rttLast">--</span></div>
+  <div class="row"><span class="k">中位数</span><span class="v" id="rttMed">--</span></div>
+  <div class="row"><span class="k">断线重连次数</span><span class="v" id="retries">0</span></div>
+  <div class="row"><span class="k">最近恢复耗时</span><span class="v" id="recoverMs">--</span></div>
+</div>
+
+<div class="card">
+  <h2>本机</h2>
+  <div class="row"><span class="k">环境</span><span class="v" id="envName">--</span></div>
+  <div class="row"><span class="k">网络类型</span><span class="v" id="netType">--</span></div>
+  <div class="row"><span class="k">常亮接口</span><span class="v" id="wlSupport">--</span></div>
+  <div class="row"><span class="k">在线状态</span><span class="v" id="onLine">--</span></div>
+</div>
+
+<div class="card">
+  <h2>事件流</h2>
+  <div class="logbox" id="logbox"></div>
+</div>
+
+<div class="card">
+  <h2>结论</h2>
+  <div class="verdict sub" id="verdict">做完 6 步后这里会生成一段结论。</div>
+</div>
+
+<button class="btn" id="btnWl">申请屏幕常亮</button>
+<button class="btn" id="btnReport" style="margin-top:10px">生成结论并上报</button>
+<div class="tick" id="tick"></div>
+<p class="foot">仅用于一次性的环境测试，不含任何打分业务数据。</p>
+
+<script>
+(function () {
+  'use strict';
+
+  var ALPHA = 'ACDEFGHJKLMNPQRTUVWXY34679';
+  function makeCode(n) {
+    var s = '';
+    for (var i = 0; i < (n || 4); i++) s += ALPHA.charAt(Math.floor(Math.random() * ALPHA.length));
+    return s;
+  }
+  function uid() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return 'sid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  var S = {
+    sessionId: uid(),
+    code: makeCode(4),
+    startedAt: Date.now(),
+    events: [],
+    seq: 0,
+    hiddenCount: 0,
+    manualLeaves: 0,
+    hiddenFrom: 0,
+    awayTotalMs: 0,
+    lastAwayMs: 0,
+    steps: {},
+    wakeLock: { state: 'idle', error: null, releases: 0, sentinel: null },
+    ws: { state: 'idle', channel: 'none', retries: 0, rtts: [], lastRtt: null, recoverMs: null },
+    pingAt: 0
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function now() { return Date.now(); }
+  function fmtDur(ms) {
+    if (ms < 1000) return Math.round(ms) + ' 毫秒';
+    if (ms < 60000) return (ms / 1000).toFixed(1) + ' 秒';
+    var m = Math.floor(ms / 60000), s = Math.round((ms % 60000) / 1000);
+    return m + ' 分 ' + s + ' 秒';
+  }
+
+  $('code').textContent = S.code;
+
+  function log(type, extra) {
+    var rec = { t: now(), type: type };
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) rec[k] = extra[k];
+    S.events.push(rec);
+    if (S.events.length > 400) S.events.shift();
+    renderLog();
+  }
+
+  function renderLog() {
+    var box = $('logbox');
+    var tail = S.events.slice(-60).reverse();
+    var html = '';
+    for (var i = 0; i < tail.length; i++) {
+      var e = tail[i];
+      var d = new Date(e.t);
+      var hh = String(d.getHours()).padStart(2, '0');
+      var mm = String(d.getMinutes()).padStart(2, '0');
+      var ss = String(d.getSeconds()).padStart(2, '0');
+      var label = e.type;
+      if (e.awayMs != null) label += ' 离开 ' + fmtDur(e.awayMs);
+      if (e.note) label += ' · ' + e.note;
+      html += '<div class="logline"><span class="t">' + hh + ':' + mm + ':' + ss + '</span><span class="e">' + label + '</span></div>';
+    }
+    box.innerHTML = html || '<span class="sub">还没有事件</span>';
+  }
+
+  function median(arr) {
+    if (!arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2);
+  }
+
+  function render() {
+    var wl = S.wakeLock, ws = S.ws;
+
+    var wlTxt = '未申请', wlCls = 'sub', wlHintTxt = '点下面按钮申请';
+    if (wl.state === 'active') { wlTxt = '生效中'; wlCls = 'ok'; wlHintTxt = '被释放 ' + wl.releases + ' 次'; }
+    else if (wl.state === 'released') { wlTxt = '被释放'; wlCls = 'warn'; wlHintTxt = '系统回收了常亮，需重新申请'; }
+    else if (wl.state === 'error') { wlTxt = '失败'; wlCls = 'bad'; wlHintTxt = wl.error || '未知原因'; }
+    $('wlState').textContent = wlTxt;
+    $('wlState').className = 'big ' + wlCls;
+    $('wlHint').textContent = wlHintTxt;
+
+    var wsTxt = '连接中', wsCls = 'warn', wsHint = '通道 ' + ws.channel;
+    if (ws.state === 'open') { wsTxt = '已连接'; wsCls = 'ok'; }
+    else if (ws.state === 'closed') { wsTxt = '断开'; wsCls = 'bad'; wsHint = '通道 ' + ws.channel + ' · 正在重连'; }
+    else if (ws.state === 'fallback') { wsTxt = '降级'; wsCls = 'warn'; }
+    $('wsState').textContent = wsTxt;
+    $('wsState').className = 'big ' + wsCls;
+    $('wsHint').textContent = wsHint;
+
+    $('hiddenCount').textContent = String(S.hiddenCount);
+    $('manualCount').textContent = String(S.manualLeaves);
+    $('awayTotal').textContent = fmtDur(S.awayTotalMs);
+    $('visState').textContent = document.visibilityState === 'visible' ? '前台' : '已离开';
+    $('visState').className = 'v ' + (document.visibilityState === 'visible' ? 'ok' : 'warn');
+
+    $('rttLast').textContent = ws.lastRtt == null ? '--' : ws.lastRtt + ' ms';
+    var med = median(ws.rtts.slice(-20));
+    $('rttMed').textContent = med == null ? '--' : med + ' ms';
+    $('retries').textContent = String(ws.retries);
+    $('recoverMs').textContent = ws.recoverMs == null ? '--' : fmtDur(ws.recoverMs);
+
+    $('onLine').textContent = navigator.onLine ? '在线' : '离线';
+    $('onLine').className = 'v ' + (navigator.onLine ? 'ok' : 'bad');
+  }
+
+  var lastFlush = 0, flushTimer = null;
+  function snapshot() {
+    var ua = navigator.userAgent;
+    var env = /MicroMessenger/i.test(ua) ? '微信' : (/Safari/i.test(ua) && /iPhone|iPad/i.test(ua) ? 'iOS Safari' : '其他浏览器');
+    var plat = /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : (/Android/i.test(ua) ? 'Android' : '桌面');
+    var m = ua.match(/OS (\d+[_.]\d+)/);
+    var ver = m ? m[1].replace('_', '.') : '';
+    var wx = ua.match(/MicroMessenger\/([\d.]+)/);
+    return {
+      device: plat + (ver ? ' ' + ver : '') + ' · ' + env + (wx ? ' ' + wx[1] : ''),
+      ua: ua,
+      hiddenCount: S.hiddenCount,
+      manualLeaves: S.manualLeaves,
+      awayTotalMs: S.awayTotalMs,
+      lastAwayMs: S.lastAwayMs,
+      wakeLock: { state: S.wakeLock.state, error: S.wakeLock.error, releases: S.wakeLock.releases },
+      ws: { state: S.ws.state, channel: S.ws.channel, retries: S.ws.retries, rttMedian: median(S.ws.rtts.slice(-20)), recoverMs: S.ws.recoverMs },
+      steps: S.steps,
+      wakeLockApi: ('wakeLock' in navigator),
+      onLine: navigator.onLine,
+      netType: (navigator.connection && navigator.connection.effectiveType) || '未知',
+      visibility: document.visibilityState
+    };
+  }
+
+  function payload() {
+    S.seq += 1;
+    return {
+      sessionId: S.sessionId,
+      code: S.code,
+      seq: S.seq,
+      startedAt: S.startedAt,
+      snapshot: snapshot(),
+      events: S.events.slice(-200)
+    };
+  }
+
+  function flush(force) {
+    var t = now();
+    if (!force && t - lastFlush < 3000) {
+      if (!flushTimer) flushTimer = setTimeout(function () { flushTimer = null; flush(true); }, 3000);
+      return;
+    }
+    lastFlush = t;
+    var body = JSON.stringify(payload());
+    try {
+      if (navigator.sendBeacon) {
+        var ok = navigator.sendBeacon('/api/report', new Blob([body], { type: 'application/json' }));
+        if (ok) return;
+      }
+    } catch (e) {}
+    try {
+      fetch('/api/report', { method: 'POST', body: body, headers: { 'content-type': 'application/json' }, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+
+  // ---- 前后台侦测 ----
+  function onHidden(note) {
+    if (S.hiddenFrom) return;
+    S.hiddenFrom = now();
+    S.hiddenCount += 1;
+    log('进入后台', { note: note });
+    render();
+    flush(true);
+  }
+  function onVisible(note) {
+    if (!S.hiddenFrom) { log('回到前台', { note: note }); render(); return; }
+    var dur = now() - S.hiddenFrom;
+    S.hiddenFrom = 0;
+    S.lastAwayMs = dur;
+    S.awayTotalMs += dur;
+    log('回到前台', { awayMs: dur, note: note });
+    render();
+    reacquireWakeLock();
+    flush(true);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') onHidden('visibilitychange');
+    else onVisible('visibilitychange');
+  });
+  window.addEventListener('pagehide', function (e) { log('pagehide', { note: e.persisted ? 'persisted' : '' }); flush(true); });
+  window.addEventListener('pageshow', function (e) { log('pageshow', { note: e.persisted ? 'persisted' : '' }); flush(true); });
+  window.addEventListener('blur', function () { log('window blur'); });
+  window.addEventListener('focus', function () { log('window focus'); });
+  window.addEventListener('online', function () { log('网络恢复'); render(); flush(true); });
+  window.addEventListener('offline', function () { log('网络断开'); render(); flush(true); });
+
+  // ---- 常亮 ----
+  function setWl(state, err) {
+    S.wakeLock.state = state;
+    if (err !== undefined) S.wakeLock.error = err;
+    render();
+  }
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator) || !navigator.wakeLock) {
+      setWl('error', '本机浏览器没有 wakeLock 接口');
+      log('常亮申请失败', { note: '接口不存在' });
+      flush(true);
+      return Promise.resolve(false);
+    }
+    return navigator.wakeLock.request('screen').then(function (s) {
+      S.wakeLock.sentinel = s;
+      setWl('active', null);
+      log('常亮已生效');
+      s.addEventListener('release', function () {
+        S.wakeLock.releases += 1;
+        setWl(document.visibilityState === 'visible' ? 'released' : 'idle', null);
+        log('常亮被释放', { note: 'visible=' + document.visibilityState });
+        flush(true);
+      });
+      flush(true);
+      return true;
+    }).catch(function (e) {
+      var msg = (e && (e.name + (e.message ? ': ' + e.message : ''))) || '未知错误';
+      setWl('error', msg);
+      log('常亮申请失败', { note: msg });
+      flush(true);
+      return false;
+    });
+  }
+  function reacquireWakeLock() {
+    if (S.wakeLock.state === 'active') { log('常亮状态保持'); return; }
+    if (S.wakeLock.state === 'idle' || S.wakeLock.state === 'released') {
+      requestWakeLock().then(function (ok) { log('回前台后自动重申请常亮', { note: ok ? '成功' : '失败' }); });
+    }
+  }
+  $('btnWl').addEventListener('click', function () {
+    log('点击申请常亮');
+    requestWakeLock();
+  });
+
+  // ---- 连接 ----
+  var sock = null, reconnectTimer = null, retryDelay = 800, lossAt = 0, connecting = false;
+
+  function wsUrl() {
+    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return proto + '//' + location.host + '/ws?sid=' + encodeURIComponent(S.sessionId);
+  }
+
+  function connect() {
+    if (connecting) return;
+    if (sock && (sock.readyState === 0 || sock.readyState === 1)) return;
+    connecting = true;
+    S.ws.channel = 'WebSocket';
+    var settled = false;
+    var guard = setTimeout(function () {
+      if (!settled) {
+        settled = true;
+        log('WebSocket 建连超时');
+        fallback();
+      }
+    }, 5000);
+
+    try {
+      sock = new WebSocket(wsUrl());
+    } catch (e) {
+      clearTimeout(guard);
+      log('WebSocket 构造失败', { note: String(e && e.message) });
+      fallback();
+      return;
+    }
+
+    sock.onopen = function () {
+      settled = true;
+      connecting = false;
+      clearTimeout(guard);
+      var down = lossAt ? now() - lossAt : 0;
+      S.ws.state = 'open';
+      S.ws.channel = 'WebSocket';
+      if (down) { S.ws.recoverMs = down; log('连接已恢复', { note: '耗时 ' + fmtDur(down) }); lossAt = 0; }
+      else { log('连接已建立'); }
+      retryDelay = 800;
+      render();
+      flush(true);
+    };
+    sock.onmessage = function (ev) {
+      if (ev.data === 'pong') {
+        if (S.pingAt) { S.ws.lastRtt = Math.round(performance.now() - S.pingAt); S.ws.rtts.push(S.ws.lastRtt); S.pingAt = 0; render(); }
+      }
+    };
+    sock.onclose = function () {
+      connecting = false;
+      if (!lossAt) lossAt = now();
+      S.ws.state = 'closed';
+      S.ws.retries += 1;
+      log('连接断开');
+      render();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 1.7, 8000);
+      if (settled === false) { settled = true; clearTimeout(guard); fallback(); }
+    };
+    sock.onerror = function () { log('连接出错'); };
+  }
+
+  var es = null;
+  function fallback() {
+    if (es) return;
+    S.ws.channel = 'SSE 降级';
+    S.ws.state = 'fallback';
+    log('改用 SSE 通道');
+    render();
+    try {
+      es = new EventSource('/api/stream?sid=' + encodeURIComponent(S.sessionId));
+      es.onopen = function () { S.ws.state = 'open'; log('SSE 已连接'); render(); flush(true); };
+      es.onerror = function () { S.ws.state = 'closed'; log('SSE 断开'); render(); };
+    } catch (e) {
+      S.ws.channel = '轮询';
+      log('SSE 不可用，改轮询');
+      setInterval(function () { flush(true); }, 5000);
+    }
+  }
+
+  setInterval(function () {
+    if (sock && sock.readyState === 1) {
+      if (S.pingAt && performance.now() - S.pingAt > 8000) {
+        log('心跳超时，判定连接已死');
+        S.pingAt = 0;
+        try { sock.close(); } catch (e) {}
+        return;
+      }
+      S.pingAt = performance.now();
+      try { sock.send('ping'); } catch (e) {}
+    } else if (navigator.onLine && (!sock || sock.readyState > 1)) {
+      connect();
+    }
+  }, 5000);
+
+  // ---- 手动标记 ----
+  $('btnManual').addEventListener('click', function () {
+    S.manualLeaves += 1;
+    log('手动标记一次离开');
+    render();
+    flush(true);
+  });
+
+  // ---- 步骤勾选 ----
+  var stepEls = document.querySelectorAll('#steps li');
+  Array.prototype.forEach.call(stepEls, function (li) {
+    li.addEventListener('click', function () {
+      var k = li.getAttribute('data-k');
+      S.steps[k] = !S.steps[k];
+      li.classList.toggle('done', !!S.steps[k]);
+      log('勾选步骤 ' + k, { note: S.steps[k] ? '完成' : '取消' });
+      flush(false);
+    });
+  });
+
+  // ---- 结论 ----
+  function buildVerdict() {
+    var wl = S.wakeLock, ws = S.ws;
+    var lines = [];
+    var env = snapshot();
+    lines.push('设备：' + env.device);
+    lines.push('环境：' + (env.wakeLockApi ? '有 wakeLock 接口' : '无 wakeLock 接口'));
+
+    if (wl.state === 'active') lines.push('常亮：申请成功，当前仍生效。');
+    else if (wl.state === 'released') lines.push('常亮：曾成功，但被系统释放了 ' + wl.releases + ' 次，回前台后需重新申请。');
+    else if (wl.state === 'error') lines.push('常亮：失败 —— ' + wl.error + '。');
+    else lines.push('常亮：还没申请过。');
+
+    var leak = S.manualLeaves - S.hiddenCount;
+    if (S.manualLeaves === 0) lines.push('前后台：还没做离开测试。');
+    else if (S.hiddenCount >= S.manualLeaves) lines.push('前后台：你离开 ' + S.manualLeaves + ' 次，系统记到 ' + S.hiddenCount + ' 次，全部捕捉到。');
+    else lines.push('前后台：你离开 ' + S.manualLeaves + ' 次，系统只记到 ' + S.hiddenCount + ' 次，漏报 ' + leak + ' 次。');
+
+    var med = median(ws.rtts.slice(-20));
+    lines.push('连接：重连 ' + ws.retries + ' 次' + (ws.recoverMs != null ? '，最近一次恢复耗时 ' + fmtDur(ws.recoverMs) : '') +
+      (med != null ? '，心跳中位 ' + med + ' 毫秒' : '') + '，当前' + (ws.state === 'open' ? '已连接' : '未连接') + '。');
+    lines.push('通道：' + ws.channel);
+    return lines.join('\n');
+  }
+
+  $('btnReport').addEventListener('click', function () {
+    var v = buildVerdict();
+    $('verdict').textContent = v;
+    $('verdict').className = 'verdict';
+    log('生成本地结论');
+    flush(true);
+    $('tick').textContent = '已上报，编号 ' + S.code + '。把上面的结论截图发我即可。';
+    setTimeout(function () { $('tick').textContent = ''; }, 9000);
+  });
+
+  // ---- 启动 ----
+  (function init() {
+    var env = snapshot();
+    $('envName').textContent = env.device;
+    $('netType').textContent = env.netType;
+    $('wlSupport').textContent = env.wakeLockApi ? '有' : '无';
+    $('wlSupport').className = 'v ' + (env.wakeLockApi ? 'ok' : 'bad');
+    log('页面载入');
+    render();
+    connect();
+    setTimeout(function () { flush(true); }, 1200);
+    setInterval(function () { flush(false); }, 10000);
+    document.addEventListener('click', function once() {
+      document.removeEventListener('click', once);
+      log('首次交互');
+    });
+  })();
+})();
+</script>
+</body>
+</html>

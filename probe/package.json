@@ -1,0 +1,13 @@
+{
+  "name": "rg-judge-probe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "艺术体操裁判端环境测试页：常亮、前后台事件、断线重连",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>赛事管理</title>
+<style>
+  :root{
+    --bg:#f4f4f1; --card:#fff; --line:#e2e1db; --ink:#1d1d1b; --sub:#6b6b66;
+    --accent:#1f5fa8; --ok:#0a7c42; --bad:#c0392b; --warn:#a8730f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  .bar{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;
+    display:flex;gap:16px;align-items:center;position:sticky;top:0;z-index:9}
+  .bar h1{font-size:16px;margin:0;font-weight:600}
+  .bar .sp{flex:1}
+  input,select,button{font:inherit}
+  input,select{padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+  button{padding:7px 14px;border:0;border-radius:7px;background:var(--accent);color:#fff;cursor:pointer}
+  button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.sm{padding:4px 10px;font-size:12px;border-radius:6px}
+  button:disabled{opacity:.45;cursor:default}
+  .wrap{display:grid;grid-template-columns:260px 1fr;gap:16px;padding:16px 20px 60px;max-width:1180px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .card h2{font-size:13px;color:var(--sub);margin:0 0 10px;font-weight:600;letter-spacing:.3px}
+  .mlist{list-style:none;margin:0;padding:0}
+  .mlist li{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  .mlist li:hover{background:#f7f7f4}
+  .mlist li.on{background:#eaf0f8}
+  .mlist .t{font-weight:500}
+  .mlist .s{color:var(--sub);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #f0efeb}
+  th{color:var(--sub);font-weight:500;font-size:12px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11.5px;background:#eeedea;color:#555}
+  .tag.ok{background:#e3f3e9;color:var(--ok)}
+  .tag.bad{background:#fbe9e7;color:var(--bad)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .hint{color:var(--sub);font-size:12.5px;margin:6px 0 0}
+  .empty{color:var(--sub);padding:16px 0;text-align:center}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:6px}
+  .dot.on{background:var(--ok)} .dot.off{background:#c9c9c2}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <h1>赛事管理</h1>
+  <span id="conn" class="tag">未连接</span>
+  <div class="sp"></div>
+  <input id="key" type="password" placeholder="管理口令" style="width:140px">
+  <button id="btnKey">连接</button>
+</div>
+
+<div class="wrap">
+  <div>
+    <div class="card">
+      <h2>新建赛事</h2>
+      <div class="row" style="margin-bottom:8px">
+        <input id="mName" placeholder="赛事名称" style="flex:1;min-width:120px">
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <select id="mType" style="flex:1">
+          <option value="individual">个人项目（DA / DB）</option>
+          <option value="group">集体项目（DC / DB）</option>
+        </select>
+      </div>
+      <button id="btnCreate" style="width:100%">创建</button>
+    </div>
+
+    <div class="card">
+      <h2>赛事列表</h2>
+      <ul class="mlist" id="list"></ul>
+    </div>
+  </div>
+
+  <div id="detail">
+    <div class="card"><div class="empty">先在左边创建或选择一个赛事</div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = localStorage.getItem('adminKey') || '';
+  var currentId = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({
+      'content-type': 'application/json',
+      'x-admin-key': KEY
+    }, opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+
+  function setConn(ok) {
+    var el = $('conn');
+    el.textContent = ok ? '已连接' : '未连接';
+    el.className = 'tag ' + (ok ? 'ok' : 'bad');
+  }
+
+  function connect() {
+    KEY = $('key').value.trim() || KEY;
+    if (!KEY) return;
+    api('/api/admin/verify').then(function () {
+      localStorage.setItem('adminKey', KEY);
+      setConn(true);
+      loadMatches();
+    }).catch(function (e) {
+      setConn(false);
+      alert(e.message);
+    });
+  }
+
+  function loadMatches() {
+    api('/api/admin/matches').then(function (j) {
+      var ul = $('list');
+      ul.innerHTML = '';
+      if (!j.matches.length) {
+        ul.innerHTML = '<li class="s">还没有赛事</li>';
+        return;
+      }
+      j.matches.forEach(function (m) {
+        var li = document.createElement('li');
+        if (m.id === currentId) li.className = 'on';
+        li.innerHTML = '<span><span class="t">' + esc(m.name) + '</span><br><span class="s">' +
+          (m.type === 'individual' ? '个人' : '集体') + ' · ' + esc(m.status) + '</span></span>';
+        li.onclick = function () { currentId = m.id; renderDetail(); loadMatches(); };
+        ul.appendChild(li);
+      });
+    }).catch(function (e) { console.error(e); });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function seatOptions(type) {
+    var d = type === 'group' ? ['DC1', 'DC2'] : ['DA1', 'DA2'];
+    var list = d.concat(['DB1', 'DB2']);
+    ['A1', 'A2', 'A3', 'A4', 'E1', 'E2', 'E3', 'E4'].forEach(function (s) { list.push(s); });
+    list.push('CHIEF');
+    return list;
+  }
+
+  function renderDetail() {
+    if (!currentId) return;
+    api('/api/admin/matches/' + currentId).then(function (j) {
+      var m = j.match, judges = j.judges, routines = j.routines;
+      var seats = seatOptions(m.type);
+      var html = '';
+
+      html += '<div class="card"><h2>赛事</h2><div class="row" style="justify-content:space-between">';
+      html += '<div><b style="font-size:16px">' + esc(m.name) + '</b> ';
+      html += '<span class="tag">' + (m.type === 'individual' ? '个人项目' : '集体项目') + '</span></div>';
+      html += '<div class="row"><button class="ghost sm" id="btnWindow">' +
+        (m.config.loginOpen ? '关闭登录窗口' : '开启登录窗口') + '</button></div></div>';
+      html += '<p class="hint">登录窗口：' + (m.config.loginOpen ? '<span class="tag ok">开放中</span>' : '<span class="tag bad">已关闭</span>') +
+        ' · 格子 ' + (m.config.dCells || 20) + ' · 阈值 ' + (m.config.threshold || 0.5) + '</p></div>';
+
+      html += '<div class="card"><h2>裁判名单（' + judges.length + '）</h2>';
+      html += '<table><tr><th>席位</th><th>姓名</th><th>状态</th><th>操作</th></tr>';
+      if (!judges.length) html += '<tr><td colspan="4" class="empty">还没有录入</td></tr>';
+      judges.forEach(function (jd) {
+        var st = jd.fail_count >= 3 ? '<span class="tag bad">锁定</span>'
+          : (jd.online ? '<span class="tag ok">在线</span>' : '<span class="tag">未登录</span>');
+        html += '<tr><td class="mono">' + esc(jd.seat) + '</td><td>' + esc(jd.name) + '</td><td>' + st + '</td><td>' +
+          '<button class="ghost sm" data-kick="' + jd.id + '">踢下线</button> ' +
+          '<button class="ghost sm" data-unlock="' + jd.id + '">解锁</button></td></tr>';
+      });
+      html += '</table>';
+
+      html += '<div class="row" style="margin-top:12px">';
+      html += '<select id="jSeat">' + seats.map(function (s) {
+        var used = judges.some(function (x) { return x.seat === s; });
+        return '<option value="' + s + '"' + (used ? ' disabled' : '') + '>' + s + (used ? '（已占用）' : '') + '</option>';
+      }).join('') + '</select>';
+      html += '<input id="jName" placeholder="姓名" style="width:110px">';
+      html += '<input id="jTail" placeholder="身份证后四位" maxlength="4" style="width:130px">';
+      html += '<button id="btnAddJudge">添加</button></div>';
+      html += '<p class="hint">后四位用于登录验证，加密存储，赛事结束后可清除。</p></div>';
+
+      html += '<div class="card"><h2>出场顺序（' + routines.length + '）</h2>';
+      html += '<table><tr><th>序</th><th>队伍</th><th>选手</th><th>器械</th></tr>';
+      if (!routines.length) html += '<tr><td colspan="4" class="empty">还没有录入</td></tr>';
+      routines.forEach(function (r) {
+        html += '<tr><td class="mono">' + r.seq + '</td><td>' + esc(r.team) + '</td><td>' +
+          esc(r.athlete) + '</td><td>' + esc(r.apparatus) + '</td></tr>';
+      });
+      html += '</table>';
+      html += '<div class="row" style="margin-top:12px">' +
+        '<input id="rTeam" placeholder="队伍" style="width:110px">' +
+        '<input id="rAthlete" placeholder="选手" style="width:110px">' +
+        '<input id="rApp" placeholder="器械" style="width:90px">' +
+        '<button id="btnAddRoutine">添加到队列</button></div></div>';
+
+      $('detail').innerHTML = html;
+
+      $('btnWindow').onclick = function () {
+        api('/api/admin/matches/' + currentId + '/window', {
+          method: 'POST',
+          body: JSON.stringify({ open: !m.config.loginOpen })
+        }).then(renderDetail);
+      };
+
+      $('btnAddJudge').onclick = function () {
+        var seat = $('jSeat').value, name = $('jName').value.trim(), tail = $('jTail').value.trim();
+        if (!name || tail.length !== 4) return alert('请填姓名和四位后码');
+        api('/api/admin/matches/' + currentId + '/judges', {
+          method: 'POST',
+          body: JSON.stringify({ seat: seat, name: name, idTail: tail })
+        }).then(function () { $('jName').value = ''; $('jTail').value = ''; renderDetail(); })
+          .catch(function (e) { alert(e.message); });
+      };
+
+      $('btnAddRoutine').onclick = function () {
+        api('/api/admin/matches/' + currentId + '/routines', {
+          method: 'POST',
+          body: JSON.stringify({
+            team: $('rTeam').value.trim(),
+            athlete: $('rAthlete').value.trim(),
+            apparatus: $('rApp').value.trim()
+          })
+        }).then(function () { $('rTeam').value = ''; $('rAthlete').value = ''; $('rApp').value = ''; renderDetail(); })
+          .catch(function (e) { alert(e.message); });
+      };
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-kick]'), function (b) {
+        b.onclick = function () {
+          if (!confirm('确认踢下线？')) return;
+          api('/api/admin/judges/' + b.getAttribute('data-kick') + '/kick', { method: 'POST' })
+            .then(renderDetail).catch(function (e) { alert(e.message); });
+        };
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-unlock]'), function (b) {
+        b.onclick = function () {
+          api('/api/admin/judges/' + b.getAttribute('data-unlock') + '/unlock', { method: 'POST' })
+            .then(renderDetail).catch(function (e) { alert(e.message); });
+        };
+      });
+    }).catch(function (e) {
+      $('detail').innerHTML = '<div class="card"><div class="empty">' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  $('btnKey').onclick = connect;
+  $('key').addEventListener('keydown', function (e) { if (e.key === 'Enter') connect(); });
+
+  $('btnCreate').onclick = function () {
+    var name = $('mName').value.trim();
+    if (!name) return alert('请填赛事名称');
+    api('/api/admin/matches', {
+      method: 'POST',
+      body: JSON.stringify({ name: name, type: $('mType').value })
+    }).then(function (j) {
+      $('mName').value = '';
+      currentId = j.id;
+      loadMatches();
+      renderDetail();
+    }).catch(function (e) { alert(e.message); });
+  };
+
+  if (KEY) {
+    $('key').value = KEY;
+    connect();
+  }
+})();
+</script>
+</body>
+</html>
