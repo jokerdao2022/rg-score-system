@@ -166,9 +166,13 @@
       html += '<div class="mono" style="margin-top:6px;color:#6b6b66">ID ' + esc(m.id) +
         ' <button class="ghost sm" id="btnCopyId" style="margin-left:6px">复制</button></div></div>';
       html += '<div class="row"><button class="ghost sm" id="btnWindow">' +
-        (m.config.loginOpen ? '关闭登录窗口' : '开启登录窗口') + '</button></div></div>';
+        (m.config.loginOpen ? '关闭登录窗口' : '开启登录窗口') + '</button> ' +
+        '<button class="sm" id="btnNext">下一位</button></div></div>';
+      var cur = routines.filter(function (r) { return r.id === (m.config.currentRoutineId || ''); })[0];
       html += '<p class="hint">登录窗口：' + (m.config.loginOpen ? '<span class="tag ok">开放中</span>' : '<span class="tag bad">已关闭</span>') +
-        ' · 格子 ' + (m.config.dCells || 20) + ' · 阈值 ' + (m.config.threshold || 0.5) + '</p></div>';
+        ' · 格子 ' + (m.config.dCells || 20) + ' · 阈值 ' + (m.config.threshold || 0.5) +
+        ' · 当前：' + (cur ? ('第 ' + cur.seq + ' 位 ' + esc(cur.athlete || cur.team || '')) : '<span class="tag">未开始</span>') +
+        '</p></div>';
 
       html += '<div class="card"><h2>裁判名单（' + judges.length + '）</h2>';
       html += '<table><tr><th>席位</th><th>姓名</th><th>状态</th><th>操作</th></tr>';
@@ -214,6 +218,13 @@
         try { if (navigator.clipboard) navigator.clipboard.writeText(m.id); } catch (e) {}
         copyBtn.textContent = '已复制';
         setTimeout(function () { copyBtn.textContent = '复制'; }, 1500);
+      };
+
+      $('btnNext').onclick = function () {
+        api('/api/admin/matches/' + currentId + '/next', { method: 'POST' }).then(function (j) {
+          if (j.done) alert('出场顺序已走完');
+          renderDetail();
+        }).catch(function (e) { alert(e.message); });
       };
 
       $('btnWindow').onclick = function () {
