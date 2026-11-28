@@ -6,3 +6,6 @@ probe/data/
 .env
 .env.*
 *.key
+keys/
+miniprogram/project.private.config.json
+进展简报-*.md
