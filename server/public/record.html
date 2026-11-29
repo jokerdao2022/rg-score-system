@@ -102,7 +102,9 @@
     $('mname').textContent = j.match.name;
 
     var b = $('badge');
-    if (j.locked) { b.textContent = '已锁定'; b.className = 'badge lock'; }
+    var phase = (j.match && j.match.phase) || 'running';
+    if (phase === 'ended') { b.textContent = '已结束'; b.className = 'badge'; }
+    else if (phase === 'draft') { b.textContent = '未开始'; b.className = 'badge'; }
     else { b.textContent = '进行中'; b.className = 'badge on'; }
 
     if (!j.current) {
@@ -115,7 +117,10 @@
       return;
     }
 
-    $('routine').textContent = '第 ' + j.current.seq + ' 位';
+    var RS = { pending: '待上场', scoring: '录入中', locked: '已锁定', skipped: '已跳过' };
+    var rstat = RS[j.current.status] || '';
+
+    $('routine').textContent = '第 ' + j.current.seq + ' 位' + (rstat ? ' · ' + rstat : '');
     $('who').textContent = j.current.athlete || j.current.team || '未命名';
     $('app').textContent = j.current.apparatus || '';
 

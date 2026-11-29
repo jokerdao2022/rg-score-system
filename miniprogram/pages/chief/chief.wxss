@@ -54,6 +54,35 @@
   color: #c0392b;
 }
 
+.rstat {
+  display: inline-block;
+  margin-left: 10rpx;
+  font-size: 22rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  background: #eeedea;
+  color: #6b6b66;
+}
+
+.rstat.locked {
+  background: #e3f3e9;
+  color: #0a7c42;
+}
+
+.rstat.skipped {
+  background: #f6ece0;
+  color: #a8730f;
+}
+
+.btn.wait {
+  background: #c9d4e3;
+}
+
+.btn.danger {
+  color: #c0392b;
+  border-color: #efd4d0;
+}
+
 .card {
   background: #fff;
   border: 1rpx solid #e3e2dd;

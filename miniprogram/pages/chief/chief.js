@@ -92,8 +92,8 @@ Page({
   unlock() {
     var that = this;
     wx.showModal({
-      title: '解除锁定',
-      content: '解锁后各席位可以继续改分，操作会留痕',
+      title: '解除本组锁定',
+      content: '解锁后这一位选手可以继续改分，操作留痕',
       confirmText: '解锁',
       success: function (r) {
         if (!r.confirm) return;
@@ -111,8 +111,8 @@ Page({
   lock() {
     var that = this;
     wx.showModal({
-      title: '确认锁定',
-      content: '锁定后所有席位不能再改分，需解锁才能继续',
+      title: '锁定本组分数',
+      content: '锁定后这一位选手的分数不能再改，赛事仍可继续下一位',
       confirmText: '锁定',
       success: function (r) {
         if (!r.confirm) return;
@@ -124,7 +124,31 @@ Page({
           that.load(true);
         }).catch(function (e) {
           that.setData({ locking: false });
-          wx.showToast({ title: e.message, icon: 'none', duration: 2500 });
+          var msg = e.message;
+          if (e.body && e.body.blocking) {
+            msg = e.body.blocking.map(function (b) { return b.label; }).join('、');
+          }
+          wx.showToast({ title: msg, icon: 'none', duration: 3000 });
+        });
+      }
+    });
+  },
+
+  endMatch() {
+    var that = this;
+    wx.showModal({
+      title: '结束本场',
+      content: '结束后本场不能再录入或改动，仅用于收尾',
+      confirmText: '结束',
+      confirmColor: '#c0392b',
+      success: function (r) {
+        if (!r.confirm) return;
+        var token = wx.getStorageSync('rg_token');
+        api.post('/api/m/end', {}, token).then(function () {
+          wx.showToast({ title: '本场已结束', icon: 'success' });
+          that.load(true);
+        }).catch(function (e) {
+          wx.showToast({ title: e.message, icon: 'none' });
         });
       }
     });

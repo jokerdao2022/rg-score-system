@@ -6,7 +6,7 @@ module.exports = [
     id VARCHAR(32) PRIMARY KEY,
     name VARCHAR(120) NOT NULL,
     type ENUM('individual','group') NOT NULL,
-    status ENUM('draft','running','locked','ended') NOT NULL DEFAULT 'draft',
+    status VARCHAR(16) NOT NULL DEFAULT 'draft',
     config MEDIUMTEXT NOT NULL,
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL
@@ -34,7 +34,7 @@ module.exports = [
     team VARCHAR(80) NULL,
     athlete VARCHAR(80) NULL,
     apparatus VARCHAR(40) NULL,
-    status ENUM('pending','scoring','locked') NOT NULL DEFAULT 'pending',
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
     KEY idx_match_seq (match_id, seq)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 
@@ -61,5 +61,14 @@ module.exports = [
     payload MEDIUMTEXT NULL,
     created_at BIGINT NOT NULL,
     KEY idx_match_routine (match_id, routine_id, id)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+
+  // 迁移：早期把 status 定义成 ENUM，加值需 ALTER；改成 VARCHAR 后可自由扩展。
+  // 幂等，重复执行无副作用。
+  `ALTER TABLE matches MODIFY COLUMN status VARCHAR(16) NOT NULL DEFAULT 'draft'`,
+  `ALTER TABLE routines MODIFY COLUMN status VARCHAR(16) NOT NULL DEFAULT 'pending'`,
+
+  // 迁移：旧的"整场锁定"语义作废，锁的粒度改为单个选手。
+  // 历史数据里 status='locked' 的赛事一律回落为进行中(空表时无影响)。
+  `UPDATE matches SET status = 'running' WHERE status = 'locked'`
 ];

@@ -37,6 +37,7 @@
   .tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11.5px;background:#eeedea;color:#555}
   .tag.ok{background:#e3f3e9;color:var(--ok)}
   .tag.bad{background:#fbe9e7;color:var(--bad)}
+  .tag.warn{background:#f9efdf;color:var(--warn)}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .hint{color:var(--sub);font-size:12.5px;margin:6px 0 0}
   .empty{color:var(--sub);padding:16px 0;text-align:center}
@@ -87,6 +88,9 @@
   var KEY = localStorage.getItem('adminKey') || '';
   var currentId = null;
 
+  var PHASE = { draft: '未开始', running: '进行中', ended: '已结束', locked: '进行中' };
+  var RSTAT = { pending: '待上场', scoring: '录入中', locked: '已锁定', skipped: '已跳过' };
+
   var $ = function (id) { return document.getElementById(id); };
 
   function api(path, opts) {
@@ -134,7 +138,7 @@
         var li = document.createElement('li');
         if (m.id === currentId) li.className = 'on';
         li.innerHTML = '<span><span class="t">' + esc(m.name) + '</span><br><span class="s">' +
-          (m.type === 'individual' ? '个人' : '集体') + ' · ' + esc(m.status) + '</span></span>';
+          (m.type === 'individual' ? '个人' : '集体') + ' · ' + PHASE[m.status] + '</span></span>';
         li.onclick = function () { currentId = m.id; renderDetail(); loadMatches(); };
         ul.appendChild(li);
       });
@@ -195,7 +199,9 @@
       html += '<div class="row"><button class="ghost sm" id="btnRecord">记录台</button> ' +
         '<button class="ghost sm" id="btnWindow">' +
         (m.config.loginOpen ? '关闭登录窗口' : '开启登录窗口') + '</button> ' +
-        '<button class="sm" id="btnNext">下一位</button></div></div>';
+        '<button class="sm" id="btnNext">下一位</button>' +
+        (m.status === 'ended' ? ' <span class="tag">已结束</span>' : ' <button class="ghost sm" id="btnEnd">结束本场</button>') +
+        '</div></div>';
       var cur = routines.filter(function (r) { return r.id === (m.config.currentRoutineId || ''); })[0];
       html += '<p class="hint">登录窗口：' + (m.config.loginOpen ? '<span class="tag ok">开放中</span>' : '<span class="tag bad">已关闭</span>') +
         ' · 格子 ' + (m.config.dCells || 20) + ' · 阈值 ' + (m.config.threshold || 0.5) +
@@ -228,11 +234,13 @@
       html += '<div class="card" id="presenceCard"><h2>跳出记录</h2><div id="presenceBody"><span class="s">加载中…</span></div></div>';
 
       html += '<div class="card"><h2>出场顺序（' + routines.length + '）</h2>';
-      html += '<table><tr><th>序</th><th>队伍</th><th>选手</th><th>器械</th></tr>';
-      if (!routines.length) html += '<tr><td colspan="4" class="empty">还没有录入</td></tr>';
+      html += '<table><tr><th>序</th><th>队伍</th><th>选手</th><th>器械</th><th>状态</th></tr>';
+      if (!routines.length) html += '<tr><td colspan="5" class="empty">还没有录入</td></tr>';
       routines.forEach(function (r) {
+        var rs = RSTAT[r.status] || r.status;
+        var cls = r.status === 'locked' ? 'ok' : (r.status === 'skipped' ? 'warn' : '');
         html += '<tr><td class="mono">' + r.seq + '</td><td>' + esc(r.team) + '</td><td>' +
-          esc(r.athlete) + '</td><td>' + esc(r.apparatus) + '</td></tr>';
+          esc(r.athlete) + '</td><td>' + esc(r.apparatus) + '</td><td><span class="tag ' + cls + '">' + esc(rs) + '</span></td></tr>';
       });
       html += '</table>';
       html += '<div class="row" style="margin-top:12px">' +
@@ -254,6 +262,13 @@
 
       $('btnRecord').onclick = function () {
         window.open('/record?m=' + encodeURIComponent(m.id), '_blank');
+      };
+
+      var endBtn = $('btnEnd');
+      if (endBtn) endBtn.onclick = function () {
+        if (!confirm('结束后本场不能再录入或改动，确认结束？')) return;
+        api('/api/admin/matches/' + currentId + '/end', { method: 'POST' })
+          .then(renderDetail).catch(function (e) { alert(e.message); });
       };
 
       $('btnNext').onclick = function () {

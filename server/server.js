@@ -449,10 +449,16 @@ app.post('/api/m/submit', needStore, wrap(async (req, res) => {
 
   const m = await store.getMatch(ctx.judge.match_id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
-  if (m.status === 'locked') return res.status(423).json({ ok: false, error: '本场已锁定' });
+  if (m.status === 'ended') return res.status(423).json({ ok: false, error: '本场已结束' });
 
   const curId = (m.config || {}).currentRoutineId;
   if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const routines = await store.listRoutines(m.id);
+  const curRoutine = routines.find(function (r) { return r.id === curId; });
+  if (curRoutine && curRoutine.status === 'locked') {
+    return res.status(423).json({ ok: false, error: '本选手分数已锁定，如需修改请高裁先解锁' });
+  }
 
   const payload = req.body && req.body.payload;
   if (!payload || typeof payload !== 'object') {
@@ -511,10 +517,16 @@ app.post('/api/m/agree', needStore, wrap(async (req, res) => {
 
   const m = await store.getMatch(ctx.judge.match_id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
-  if (m.status === 'locked') return res.status(423).json({ ok: false, error: '本场已锁定' });
+  if (m.status === 'ended') return res.status(423).json({ ok: false, error: '本场已结束' });
 
   const curId = (m.config || {}).currentRoutineId;
   if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const routines = await store.listRoutines(m.id);
+  const curRoutine = routines.find(function (r) { return r.id === curId; });
+  if (curRoutine && curRoutine.status === 'locked') {
+    return res.status(423).json({ ok: false, error: '本选手分数已锁定，如需修改请高裁先解锁' });
+  }
 
   const body = req.body || {};
   if (!Array.isArray(body.cells)) {
@@ -583,13 +595,13 @@ async function buildOverview(m) {
   const submissions = {};
   for (const j of judges) {
     const s = await store.latestSubmission(m.id, cur.id, j.seat);
-    if (s) submissions[j.seat] = s.payload;
+    if (s) submissions[j.seat] = { payload: s.payload, at: s.created_at };
   }
 
   const agreedMap = {};
   for (const g of ['DA', 'DC', 'DB']) {
     const a = await store.latestEvent(m.id, cur.id, 'agreed:' + g);
-    if (a) agreedMap[g] = a.payload;
+    if (a) agreedMap[g] = { payload: a.payload, at: a.created_at };
   }
 
   const pen = await store.latestEvent(m.id, cur.id, 'penalty');
@@ -679,10 +691,16 @@ app.post('/api/m/penalty', needStore, wrap(async (req, res) => {
 
   const m = await store.getMatch(ctx.judge.match_id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
-  if (m.status === 'locked') return res.status(423).json({ ok: false, error: '本场已锁定' });
+  if (m.status === 'ended') return res.status(423).json({ ok: false, error: '本场已结束' });
 
   const curId = (m.config || {}).currentRoutineId;
   if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const routines = await store.listRoutines(m.id);
+  const curRoutine = routines.find(function (r) { return r.id === curId; });
+  if (curRoutine && curRoutine.status === 'locked') {
+    return res.status(423).json({ ok: false, error: '本选手已锁定，罚分需先解锁' });
+  }
 
   const body = req.body || {};
   const timeout = Math.max(0, Math.round(Number(body.timeout) || 0));
@@ -696,6 +714,42 @@ app.post('/api/m/penalty', needStore, wrap(async (req, res) => {
   res.json({ ok: true, timeout, outOfBounds });
 }));
 
+// 锁定与解锁都只作用于「当前这一位选手」，不改变赛事阶段。
+app.post('/api/m/lock', needStore, wrap(async (req, res) => {
+  const ctx = await requireJudge(req);
+  if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
+
+  if (seatGroup(ctx.judge.seat) !== 'CHIEF') {
+    return res.status(403).json({ ok: false, error: '只有高裁可以锁定' });
+  }
+
+  const m = await store.getMatch(ctx.judge.match_id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+  if (m.status === 'ended') return res.status(423).json({ ok: false, error: '本场已结束' });
+
+  const curId = (m.config || {}).currentRoutineId;
+  if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const ov = await buildOverview(m);
+  if (ov.routine && ov.routine.status === 'locked') {
+    return res.json({ ok: true, already: true });
+  }
+  if (!ov.readiness.complete) {
+    return res.status(409).json({
+      ok: false,
+      error: '还有未完成的项：' + ov.readiness.blocking.map(function (b) { return b.label; }).join('、'),
+      blocking: ov.readiness.blocking
+    });
+  }
+
+  await pool.query('UPDATE routines SET status = ? WHERE id = ?', ['locked', curId]);
+  await store.appendEvent({
+    matchId: m.id, routineId: curId, type: 'routine.lock', actor: 'chief',
+    payload: { seq: ov.routine ? ov.routine.seq : null }
+  });
+  res.json({ ok: true });
+}));
+
 app.post('/api/m/unlock', needStore, wrap(async (req, res) => {
   const ctx = await requireJudge(req);
   if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
@@ -707,24 +761,34 @@ app.post('/api/m/unlock', needStore, wrap(async (req, res) => {
   const m = await store.getMatch(ctx.judge.match_id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
 
-  await store.setMatchStatus(m.id, 'running');
-  await store.appendEvent({ matchId: m.id, type: 'match.unlock', actor: 'chief' });
+  const curId = (m.config || {}).currentRoutineId;
+  if (!curId) return res.status(400).json({ ok: false, error: '当前没有进行中的选手' });
+
+  const list = await store.listRoutines(m.id);
+  const cur = list.find(function (r) { return r.id === curId; });
+  if (!cur || cur.status !== 'locked') {
+    return res.status(409).json({ ok: false, error: '当前选手未锁定' });
+  }
+
+  await pool.query('UPDATE routines SET status = ? WHERE id = ?', ['scoring', curId]);
+  await store.appendEvent({ matchId: m.id, routineId: curId, type: 'routine.unlock', actor: 'chief' });
   res.json({ ok: true });
 }));
 
-app.post('/api/m/lock', needStore, wrap(async (req, res) => {
+// 结束赛事：与选手锁定无关，单独一个动作
+app.post('/api/m/end', needStore, wrap(async (req, res) => {
   const ctx = await requireJudge(req);
   if (ctx.error) return res.status(ctx.code).json({ ok: false, error: ctx.error });
 
   if (seatGroup(ctx.judge.seat) !== 'CHIEF') {
-    return res.status(403).json({ ok: false, error: '只有高裁可以锁定' });
+    return res.status(403).json({ ok: false, error: '只有高裁可以结束本场' });
   }
 
   const m = await store.getMatch(ctx.judge.match_id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
 
-  await store.setMatchStatus(m.id, 'locked');
-  await store.appendEvent({ matchId: m.id, type: 'match.lock', actor: 'chief' });
+  await store.setMatchStatus(m.id, 'ended');
+  await store.appendEvent({ matchId: m.id, type: 'match.end', actor: 'chief' });
   res.json({ ok: true });
 }));
 
@@ -759,9 +823,18 @@ app.get('/api/admin/matches/:id/presence', adminOnly, needStore, wrap(async (req
   res.json({ ok: true, list: list.slice(0, 120), summary: Object.values(bySeat) });
 }));
 
+app.post('/api/admin/matches/:id/end', adminOnly, needStore, wrap(async (req, res) => {
+  const m = await store.getMatch(req.params.id);
+  if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+  await store.setMatchStatus(m.id, 'ended');
+  await store.appendEvent({ matchId: m.id, type: 'match.end', actor: 'admin' });
+  res.json({ ok: true });
+}));
+
 app.post('/api/admin/matches/:id/next', adminOnly, needStore, wrap(async (req, res) => {
   const m = await store.getMatch(req.params.id);
   if (!m) return res.status(404).json({ ok: false, error: '赛事不存在' });
+  if (m.status === 'ended') return res.status(423).json({ ok: false, error: '本场已结束' });
 
   const list = await store.listRoutines(m.id);
   if (!list.length) return res.status(400).json({ ok: false, error: '还没有出场顺序' });
@@ -772,13 +845,20 @@ app.post('/api/admin/matches/:id/next', adminOnly, needStore, wrap(async (req, r
   if (!next) next = list.find((r) => r.status === 'pending');
 
   if (!next) {
+    if (curId && curIdx >= 0) {
+      const prev = list[curIdx];
+      const st = prev.status === 'locked' ? 'locked' : 'skipped';
+      await pool.query('UPDATE routines SET status = ? WHERE id = ?', [st, curId]);
+    }
     await updateMatchConfig(m.id, { currentRoutineId: null });
     await store.appendEvent({ matchId: m.id, type: 'routine.end', actor: 'admin' });
     return res.json({ ok: true, done: true, current: null });
   }
 
   if (curId && curIdx >= 0) {
-    await pool.query('UPDATE routines SET status = ? WHERE id = ?', ['locked', curId]);
+    const prev = list[curIdx];
+    const newStatus = prev.status === 'locked' ? 'locked' : 'skipped';
+    await pool.query('UPDATE routines SET status = ? WHERE id = ?', [newStatus, curId]);
   }
 
   await pool.query('UPDATE routines SET status = ? WHERE id = ?', ['scoring', next.id]);

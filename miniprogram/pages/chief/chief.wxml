@@ -1,3 +1,10 @@
+<wxs module="rs">
+module.exports = function (s) {
+  var m = { pending: '待上场', scoring: '录入中', locked: '已锁定', skipped: '已跳过' };
+  return m[s] || s;
+};
+</wxs>
+
 <wxs module="p">
 module.exports = function (c) {
   if (c === null || c === undefined) return '—';
@@ -41,8 +48,9 @@ module.exports = function (cells, other) {
       <view>
         <text class="seq">第 {{ov.current.seq}} 位</text>
         <text class="who">{{ov.current.athlete || ov.current.team || '未命名'}}</text>
+        <text class="rstat {{ov.current.status}}">{{rs(ov.current.status)}}</text>
       </view>
-      <text class="tag {{ov.locked ? 'bad' : 'ok'}}">{{ov.locked ? '已锁定' : '进行中'}}</text>
+      <text class="tag {{ov.match.phase === 'ended' ? 'bad' : 'ok'}}">{{ov.match.phase === 'draft' ? '未开始' : (ov.match.phase === 'ended' ? '已结束' : '进行中')}}</text>
     </view>
 
     <block wx:for="{{dGroups}}" wx:key="*this">
@@ -112,10 +120,11 @@ module.exports = function (cells, other) {
       <view class="f-hint">{{blockText || 'D 组需两组商定，A/E 需 4 人全部提交'}}</view>
     </view>
 
-    <button class="btn primary" bindtap="lock" loading="{{locking}}" disabled="{{ov.locked}}">
-      {{ov.locked ? '已锁定' : '锁定本场最终分'}}
+    <button class="btn primary {{ov.actions.canLock ? '' : 'wait'}}" bindtap="lock" loading="{{locking}}">
+      {{ov.actions.canUnlock ? '本组已锁定' : (ov.actions.canLock ? '锁定本组分数' : '待各组完成')}}
     </button>
-    <button wx:if="{{ov.locked}}" class="btn ghost" bindtap="unlock">解除锁定</button>
+    <button wx:if="{{ov.actions.canUnlock}}" class="btn ghost" bindtap="unlock">解除本组锁定</button>
+    <button wx:if="{{ov.match.phase !== 'ended'}}" class="btn ghost danger" bindtap="endMatch">结束本场</button>
   </block>
 
 </view>
