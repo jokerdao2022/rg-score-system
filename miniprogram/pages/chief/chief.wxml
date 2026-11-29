@@ -109,7 +109,7 @@ module.exports = function (cells, other) {
     </view>
     <view class="final wait" wx:else>
       <view class="f-label">等待各组完成</view>
-      <view class="f-hint">D 组需两组商定，A/E 需 4 人全部提交</view>
+      <view class="f-hint">{{blockText || 'D 组需两组商定，A/E 需 4 人全部提交'}}</view>
     </view>
 
     <button class="btn primary" bindtap="lock" loading="{{locking}}" disabled="{{ov.locked}}">

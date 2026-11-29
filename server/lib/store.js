@@ -105,6 +105,14 @@ module.exports = function createStore(pool) {
       return rows[0] || null;
     },
 
+    async listActiveSessions(matchId) {
+      const [rows] = await pool.query(
+        'SELECT judge_id, openid, last_seen, revoked FROM sessions WHERE match_id = ? AND revoked = 0',
+        [matchId]
+      );
+      return rows;
+    },
+
     async revokeJudgeSessions(judgeId) {
       await pool.query('UPDATE sessions SET revoked = 1 WHERE judge_id = ? AND revoked = 0', [judgeId]);
     },

@@ -8,6 +8,7 @@ const { WebSocketServer } = require('ws');
 const SCHEMA = require('./db/schema');
 const createStore = require('./lib/store');
 const { encrypt, decrypt, newToken, newId, signChallenge, readChallenge } = require('./lib/crypto');
+const { groupOf: seatGroup, derive } = require('./lib/state');
 
 const PORT = Number(process.env.PORT || 80);
 const DB_NAME = process.env.MYSQL_DATABASE || 'rgscore';
@@ -120,14 +121,8 @@ const DEFAULT_CONFIG = {
   currentRoutineId: null
 };
 
-function seatGroup(seat) {
-  if (/^DA\d$/.test(seat)) return 'DA';
-  if (/^DC\d$/.test(seat)) return 'DC';
-  if (/^DB\d$/.test(seat)) return 'DB';
-  if (/^A\d$/.test(seat)) return 'A';
-  if (/^E\d$/.test(seat)) return 'E';
-  return 'CHIEF';
-}
+// 席位分组与计分工具已收敛到 lib/state.js，此处只做引用
+
 
 app.get('/', (req, res) => {
   res.json({ name: '赛事现场评分与汇总服务', version: '0.2.0', db: state.dbReady });
@@ -535,102 +530,92 @@ app.post('/api/m/agree', needStore, wrap(async (req, res) => {
   res.json({ ok: true, at: Date.now() });
 }));
 
-function toCenti(v10) {
-  return Math.round((Number(v10) || 0) * 10);
-}
+// ---- 状态推导：所有读取接口共用 lib/state.js 的 derive() ----
 
-function sumCellsCenti(cells) {
-  var s = 0;
-  var arr = cells || [];
-  for (var i = 0; i < arr.length; i++) s += (arr[i] || 0);
-  return s * 10;
-}
-
-function aeAvgCenti(values) {
-  var arr = (values || []).slice().sort(function (a, b) { return a - b; });
-  if (arr.length < 4) return null;
-  var mid = arr.slice(1, arr.length - 1);
-  var sum = 0;
-  for (var i = 0; i < mid.length; i++) sum += toCenti(mid[i]);
-  return Math.round(sum / mid.length);
+function emptyOverview(match, routineCount) {
+  return {
+    current: null,
+    routine: null,
+    routineCount: routineCount || 0,
+    locked: match.status === 'locked',
+    match: {
+      id: match.id,
+      name: match.name,
+      type: match.type,
+      phase: 'draft',
+      loginOpen: !!(match.config || {}).loginOpen,
+      locked: match.status === 'locked'
+    },
+    seats: [],
+    groups: {},
+    aReady: 0,
+    eReady: 0,
+    readiness: { d: {}, blocking: [], complete: false },
+    penalty: { timeout: 0, outOfBounds: 0 },
+    final: null
+  };
 }
 
 async function buildOverview(m) {
-  const curId = (m.config || {}).currentRoutineId;
-  if (!curId) {
-    return {
-      current: null,
-      locked: m.status === 'locked',
-      groups: {},
-      aReady: 0,
-      eReady: 0,
-      penalty: { timeout: 0, outOfBounds: 0 },
-      final: null
-    };
-  }
-
-  const list = await store.listRoutines(m.id);
-  const cur = list.find(function (r) { return r.id === curId; }) || null;
+  const routines = await store.listRoutines(m.id);
   const judges = await store.listJudges(m.id);
+  const sessions = await store.listActiveSessions(m.id);
 
-  const groups = {};
-  const names = ['DA', 'DC', 'DB', 'A', 'E'];
-  for (const g of names) {
-    const members = judges.filter(function (j) { return seatGroup(j.seat) === g; });
-    if (!members.length) continue;
-    const subs = [];
-    for (const jd of members) {
-      const s = await store.latestSubmission(m.id, curId, jd.seat);
-      subs.push({ seat: jd.seat, name: jd.name, submitted: !!s, payload: s ? s.payload : null });
-    }
-    const agreed = await store.latestEvent(m.id, curId, 'agreed:' + g);
-    groups[g] = { members: subs, agreed: agreed ? agreed.payload : null };
+  const curId = (m.config || {}).currentRoutineId || null;
+  const cur = curId ? routines.find(function (r) { return r.id === curId; }) || null : null;
+
+  if (!cur) {
+    const snap = emptyOverview(m, routines.length);
+    snap.match.phase = require('./lib/state').matchPhase(m, routines.length);
+    snap.seats = judges.map(function (j) {
+      return {
+        id: j.id,
+        seat: j.seat,
+        name: j.name,
+        group: seatGroup(j.seat),
+        state: j.fail_count >= 3 ? 'locked' : (sessions.some(function (s) { return s.judge_id === j.id; }) ? 'taken' : 'available'),
+        submitted: false
+      };
+    });
+    return snap;
   }
 
-  const dKey = groups.DA ? 'DA' : (groups.DC ? 'DC' : null);
-  const d1 = dKey ? groups[dKey] : null;
-  const d2 = groups.DB || null;
-
-  const aMembers = groups.A ? groups.A.members.filter(function (x) { return x.submitted; }) : [];
-  const eMembers = groups.E ? groups.E.members.filter(function (x) { return x.submitted; }) : [];
-  const aVals = aMembers.map(function (x) { return x.payload.deduction; });
-  const eVals = eMembers.map(function (x) { return x.payload.deduction; });
-
-  const aAvg = aeAvgCenti(aVals);
-  const eAvg = aeAvgCenti(eVals);
-  const pen = await store.latestEvent(m.id, curId, 'penalty');
-  const penaltyC = pen
-    ? (Math.round(Number(pen.payload.timeout) || 0) + Math.round(Number(pen.payload.outOfBounds) || 0))
-    : 0;
-
-  let final = null;
-  if (d1 && d1.agreed && d2 && d2.agreed && aAvg !== null && eAvg !== null) {
-    const d1c = sumCellsCenti(d1.agreed.cells) - (dKey === 'DA' ? toCenti(d1.agreed.other || 0) : 0);
-    const d2c = sumCellsCenti(d2.agreed.cells);
-    const total = d1c + d2c + (1000 - aAvg) + (1000 - eAvg) - penaltyC;
-    final = {
-      d1: d1c,
-      d2: d2c,
-      dKey: dKey,
-      aDeduction: aAvg,
-      eDeduction: eAvg,
-      aScore: 1000 - aAvg,
-      eScore: 1000 - eAvg,
-      penalty: penaltyC,
-      total: total
-    };
+  const submissions = {};
+  for (const j of judges) {
+    const s = await store.latestSubmission(m.id, cur.id, j.seat);
+    if (s) submissions[j.seat] = s.payload;
   }
 
-  return {
-    current: cur,
-    locked: m.status === 'locked',
-    groups: groups,
-    aReady: aMembers.length,
-    eReady: eMembers.length,
-    penalty: pen ? pen.payload : { timeout: 0, outOfBounds: 0 },
-    final: final
-  };
+  const agreedMap = {};
+  for (const g of ['DA', 'DC', 'DB']) {
+    const a = await store.latestEvent(m.id, cur.id, 'agreed:' + g);
+    if (a) agreedMap[g] = a.payload;
+  }
+
+  const pen = await store.latestEvent(m.id, cur.id, 'penalty');
+  const penalty = pen
+    ? { timeout: Math.round(Number(pen.payload.timeout) || 0), outOfBounds: Math.round(Number(pen.payload.outOfBounds) || 0) }
+    : { timeout: 0, outOfBounds: 0 };
+
+  const snap = derive({
+    match: m,
+    routines: routines,
+    judges: judges,
+    sessions: sessions,
+    submissions: submissions,
+    agreed: agreedMap,
+    penalty: penalty
+  });
+
+  // 兼容旧字段：current / groups / locked
+  return Object.assign({}, snap, {
+    current: snap.routine,
+    locked: snap.match.locked
+  });
 }
+
+// 旧版 buildOverview 已由上方基于 derive() 的实现取代
+
 
 app.get('/api/m/overview', needStore, wrap(async (req, res) => {
   const ctx = await requireJudge(req);
@@ -798,6 +783,9 @@ app.post('/api/admin/matches/:id/next', adminOnly, needStore, wrap(async (req, r
 
   await pool.query('UPDATE routines SET status = ? WHERE id = ?', ['scoring', next.id]);
   await updateMatchConfig(m.id, { currentRoutineId: next.id });
+  if (m.status === 'draft') {
+    await store.setMatchStatus(m.id, 'running');
+  }
   await store.appendEvent({
     matchId: m.id, routineId: next.id, type: 'routine.next', actor: 'admin',
     payload: { seq: next.seq, athlete: next.athlete, team: next.team }

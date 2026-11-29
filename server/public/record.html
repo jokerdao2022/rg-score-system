@@ -131,15 +131,22 @@
     } else {
       $('score').textContent = '等待各组完成';
       $('score').className = 'score waiting';
-      var parts = [];
-      ['DA', 'DC', 'DB'].forEach(function (g) {
-        if (!j.groups[g]) return;
-        var done = j.groups[g].members.filter(function (m) { return m.submitted; }).length;
-        parts.push(g + ' ' + done + '/' + j.groups[g].members.length + (j.groups[g].agreed ? ' 已商定' : ''));
-      });
-      if (j.groups.A) parts.push('A ' + j.aReady + '/4');
-      if (j.groups.E) parts.push('E ' + j.eReady + '/4');
-      $('brk').innerHTML = parts.map(function (p) { return '<span>' + p + '</span>'; }).join('');
+      var blocking = (j.readiness && j.readiness.blocking) || [];
+      if (blocking.length) {
+        $('brk').innerHTML = blocking.map(function (b) {
+          return '<span>' + b.label + '</span>';
+        }).join('');
+      } else {
+        var parts = [];
+        ['DA', 'DC', 'DB'].forEach(function (g) {
+          if (!j.groups[g]) return;
+          var done = j.groups[g].members.filter(function (m) { return m.submitted; }).length;
+          parts.push(g + ' ' + done + '/' + j.groups[g].members.length);
+        });
+        if (j.groups.A) parts.push('A ' + j.aReady + '/4');
+        if (j.groups.E) parts.push('E ' + j.eReady + '/4');
+        $('brk').innerHTML = parts.map(function (p) { return '<span>' + p + '</span>'; }).join('');
+      }
     }
 
     var d = new Date();

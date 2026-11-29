@@ -52,6 +52,9 @@ Page({
         patch.penTimeout = Number(res.penalty.timeout) || 0;
         patch.penOut = Number(res.penalty.outOfBounds) || 0;
       }
+      if (res.readiness && res.readiness.blocking) {
+        patch.blockText = res.readiness.blocking.map(function (b) { return b.label; }).join(' · ');
+      }
       that.setData(patch);
     }).catch(function (e) {
       if (!silent) that.setData({ loading: false, error: e.message });

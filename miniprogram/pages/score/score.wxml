@@ -90,7 +90,9 @@ module.exports = function (a, b) {
     <button wx:if="{{submitted}}" class="btn ghost" bindtap="toCompare">查看比对</button>
   </block>
 
-  <block wx:elif="{{view === 'compare' && peer}}">
+  <block wx:elif="{{view === 'compare'}}">
+    <view wx:if="{{!peer}}" class="tip">正在加载对方数据…</view>
+    <block wx:else>
     <view class="top">
       <view class="meta">
         <text class="seq">第 {{current.seq}} 位</text>
@@ -140,6 +142,7 @@ module.exports = function (a, b) {
 
     <button class="btn primary" bindtap="confirmAgree" loading="{{agreeing}}">确认商定分</button>
     <button class="btn ghost" bindtap="backToEntry">返回修改我的分</button>
+    </block>
   </block>
 
 </view>
